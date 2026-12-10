@@ -1,0 +1,2562 @@
+# Wedding Gift Management System (WGMS)
+## Complete Development Task Backlog and Execution Checklist
+
+**Version:** 1.0 — Gate G0 approved (2026-12-10 — Dim Sareach)  
+**Repository:** `Docs/Task.md`  
+**Baselines:** `Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Design.md`, `Docs/Plan.md` v1.0, `AGENT.md` (root)  
+**Status:** Sprint 0 and Gate `G0` are complete. Sprint 1 is active. `WG-S1-01` and `WG-S1-02` are Done, `WG-S1-03` is in Review, and `WG-S1-05` and `WG-S1-08` are Ready (2026-12-10).
+
+## 1. Execution rules
+
+Use this backlog with Google Antigravity and GitHub Issues. Each task is a proposed work package, not a fixed effort estimate. Keep the 24 modules in scope; P0 means critical foundation and P1 means later required feature, not optional release scope. Conditional external RSVP requires explicit approval. Use the sprint references below for inherited traceability; detailed feature requirements remain in PRD.md and API names in Design.md. Do not change architecture, financial rules, access policy or provider spending without approval.
+
+Task status: Backlog → Ready → In Progress → Review → Testing → Done; Blocked records reason, owner and next action. Every checkbox means reviewed evidence exists, not merely generated code. A task may be split into child issues without losing its original ID. Dependencies on prior sprint completion are conservative planning defaults, not mandatory serial staffing; replan approved parallel work against contracts.
+
+**Evidence fields for every task:** issue/PR, accountable owner, commit or artifact, commands and test results, environment, reviewer, date, blockers and decision IDs. All begin TBD. Use the role suggestions in Plan.md; actual assignments remain unconfirmed.
+
+## 2. Sprint backlog
+
+### S0 — Initiation, approval and technical feasibility
+
+**Gate:** G0  
+**Dependencies:** Baseline documents; stakeholder access  
+**Traceability:** FR-01, FR-23, FR-24; NFR-01,04,05,12
+
+Implementation activities:
+
+- Review all FR/BR/NFR and identify contradictions.
+- Confirm scope and approval owners.
+- Spike Auth.js browser session to NestJS-issued token lifecycle and revocation.
+- Spike PostgreSQL service separation and Prisma migrations.
+- Evaluate durable broker and outbox delivery including duplicate events.
+- Verify provider compatibility, quotas, network topology and backup options.
+- Record workload, currency precision, privacy and RSVP decisions or blockers.
+
+**Deliverables:** ADR register, reviewed architecture, compatibility evidence, initial backlog and cost model.
+
+**Exit criteria:** No unresolved security-critical architecture assumption; unresolved noncritical decisions explicitly tracked; no production secrets used.
+
+### S1 — Repository, local orchestration and shared contracts
+
+**Gate:** G1 prerequisite  
+**Dependencies:** S0 architecture direction  
+**Traceability:** FR-18, FR-23, FR-24; NFR-08,11,12
+
+Implementation activities:
+
+- Initialize GitHub pnpm monorepo and strict TypeScript.
+- Scaffold web, gateway and eleven service entry points.
+- Configure local Docker PostgreSQL and broker selected by ADR.
+- Create distinct service credentials and Prisma migration ownership.
+- Establish shared contracts, validation, UI and observability packages.
+- Implement gateway correlation IDs, error envelope, health endpoints and CI.
+- Create synthetic fixtures and audit event envelope.
+
+**Deliverables:** Reproducible local startup, CI baseline, migration commands, service templates, initial audit and telemetry.
+
+**Exit criteria:** Clean clone installs and builds; each service starts independently; no cross-service DB write access; secret scan and contract checks pass.
+
+### S2 — Identity, users, roles and protected application shell
+
+**Gate:** G1  
+**Dependencies:** S1 contracts and identity spike  
+**Traceability:** FR-01,02,21,23; AC-M01,02,21,23
+
+Implementation activities:
+
+- Implement Auth service credentials, Argon2id, email verification/reset, session lifecycle and JWT issuance.
+- Implement User service profiles, role/permission assignments and deactivation.
+- Implement Auth.js BFF with server-side token handling.
+- Enforce gateway and service guards.
+- Add login, account recovery, users and permissions screens.
+- Record authentication and permission audit events.
+- Test negative paths and revocation.
+
+**Deliverables:** Protected app shell, account administration, permission matrix, auth contract and automated tests.
+
+**Exit criteria:** AT-01 and AT-15 identity/isolation prerequisites tested with synthetic resources; role escalation, token expiry, revocation, CSRF and rate limiting checked; no private tokens exposed to browser.
+
+### S3 — Wedding events, details and event-level assignments
+
+**Gate:** G2 prerequisite  
+**Dependencies:** S2 authenticated identity  
+**Traceability:** FR-04,05; AC-M04,05
+
+Implementation activities:
+
+- Implement event lifecycle, owner assignment provisioning and reconciliation.
+- Event metadata, timezone and settings.
+- Enforce permissions on every event operation.
+- Create event list, details, create/edit, archive controls and event selector.
+- Clear cached event data on context change.
+- Audit transitions and assignments.
+
+**Deliverables:** Multi-event CRUD, event settings, assignment APIs and lifecycle tests.
+
+**Exit criteria:** Owner A cannot access owner B event; incomplete assignment provisioning is not visible; archived event restrictions; AT-22 cache isolation.
+
+### S4 — Guest administration, categories and groups
+
+**Gate:** G2  
+**Dependencies:** S3 event and assignment API  
+**Traceability:** FR-06,07; AC-M06,07
+
+Implementation activities:
+
+- Implement guest records, event-scoped search, categories and groups.
+- Duplicate hints.
+- Attendance data and archival.
+- CSV preview, validation and approved import policy.
+- Authorized guest export.
+- Guest list, forms, details and group summaries.
+- Test pagination, mobile search and formula escaping.
+
+**Deliverables:** Guest service and screens, import/export flow, search index plan, test fixtures.
+
+**Exit criteria:** Guest references validated against event; no unrelated guest leakage; AT-10 and AT-22; approved CSV policy implemented.
+
+### S5 — Gift records, cash and physical gift submission
+
+**Gate:** G3 prerequisite  
+**Dependencies:** S4 guest identity; reviewed gift/session contracts  
+**Traceability:** FR-10,11,12; AC-M10,11,12
+
+Implementation activities:
+
+- Implement authoritative Gift service, exact decimals and configured currencies.
+- Immutable revisions, reference IDs and idempotency.
+- Implement basic session creation/assignment contract with Collection service.
+- Implement gift listing and entry forms for cash and physical gifts.
+- Retain attachment references behind File contract.
+- Validate event, guest, session, staff and state.
+- Transactional outbox.
+- Audit creation.
+
+**Deliverables:** Gift submission vertical slice, monetary fixtures, idempotent API and mobile forms.
+
+**Exit criteria:** AT-02,03,06,18; duplicate replay creates one effective record; no floating-point money; pending gifts excluded from verified totals.
+
+### S6 — Collection sessions and verification
+
+**Gate:** G3 prerequisite  
+**Dependencies:** S5 gift authority  
+**Traceability:** FR-13,14; AC-M13,14
+
+Implementation activities:
+
+- Complete collection sessions and staff assignments.
+- Enforce open/closed state and validate concurrent transitions.
+- Reviewer queue and review requests.
+- Gift service commits authoritative approve/reject transition using expected version and audit/outbox.
+- Implement collection overview and review UI.
+- Session summaries and correction-required resubmission.
+
+**Deliverables:** Collection and verification APIs, staff and reviewer UI, audit evidence.
+
+**Exit criteria:** AT-04,05,14; one concurrent decision wins; collector cannot self-approve absent approved exception; unauthorized assignments denied.
+
+### S7 — Corrections, transaction history and financial integrity
+
+**Gate:** G3  
+**Dependencies:** S6 verified gift workflow  
+**Traceability:** FR-15,18; AC-M15,18; NFR-02
+
+Implementation activities:
+
+- Implement correction request and approval with immutable revision history.
+- Preserve prior approved value until correction approval.
+- Implement history filters and audit queries.
+- Strengthen outbox retries, deduplication and failure recovery.
+- Add authoritative per-currency reconciliation endpoint.
+- Exercise event/session closure races and retry scenarios.
+
+**Deliverables:** Correction workflow, history views, reconciliation baseline and integrity suite.
+
+**Exit criteria:** AT-07,09; verified records cannot be silently edited or deleted; original audit history retained; exact totals match authority.
+
+### S8 — Reporting, exports and dashboard
+
+**Gate:** G4 prerequisite  
+**Dependencies:** S7 authoritative gift events  
+**Traceability:** FR-03,16,22; AC-M03,16,22
+
+Implementation activities:
+
+- Build Reporting service projections, inbox/checkpoints, replay and reconciliation.
+- Build event, category, staff and date reports.
+- Separate verified/pending/rejected and physical estimates.
+- Generate PDF, CSV and Excel asynchronously with authorized download.
+- Show projection freshness.
+- Dashboard counts and charts with permission-aware caching.
+
+**Deliverables:** Report service, dashboard and export jobs with audit events.
+
+**Exit criteria:** AT-06,09,13,16; report sums equal authoritative totals after reconciliation; no mixed-currency total or stale cross-event display.
+
+### S9 — Invitations, RSVP and notification delivery
+
+**Gate:** G4 prerequisite  
+**Dependencies:** S4 guest records; adapter contracts; approved RSVP policy  
+**Traceability:** FR-08,09,17; AC-M08,09,17
+
+Implementation activities:
+
+- Implement invitation references, QR, delivery status and cancellation.
+- Staff-managed RSVP and attendance counts.
+- If approved implement scoped external token flow with expiry and revocation.
+- Implement Notification service preferences, in-app and Resend email, verified webhooks and bounded retries.
+- Connect authentication emails and gift workflow events.
+- Build invitation/RSVP screens.
+
+**Deliverables:** Invitation and RSVP flows, email adapter, notification center and delivery tests.
+
+**Exit criteria:** AT-08,11 (conditional),09; provider outage does not roll back gift; no invitation token exposes unrelated data; staff-managed RSVP works.
+
+### S10 — Private files, settings and extended integration
+
+**Gate:** G4  
+**Dependencies:** S8 exports and S9 notifications; GCS access  
+**Traceability:** FR-19,20,24; AC-M19,20,24
+
+Implementation activities:
+
+- Implement File service private GCS metadata, upload validation, signed URL authorization and lifecycle.
+- Integrate wedding and physical gift images and report downloads.
+- Finish platform and event settings, currency/date/language preferences, notification and upload configuration.
+- Complete role-aware navigation and administration.
+- Integrate audit export and monitoring coverage.
+
+**Deliverables:** Private file workflows, settings screens, full feature integration.
+
+**Exit criteria:** AT-12,13,20,21; file access rechecked on download; private objects and telemetry redaction verified; all 24 modules demonstrated.
+
+### S11 — Integrated testing, security and accessibility
+
+**Gate:** G5 prerequisite  
+**Dependencies:** G4 feature integration  
+**Traceability:** NFR-01,02,06,07,08,10; all FR
+
+Implementation activities:
+
+- Run complete AC-M01–24 and AT-01–22 suite with conditional tests documented.
+- Perform real PostgreSQL concurrency and event replay tests.
+- Run Playwright mobile/desktop, keyboard and screen-reader critical flow checks.
+- Test access control, reset/session security, unsafe uploads, input validation and dependency scans.
+- Resolve defects and re-run regression.
+
+**Deliverables:** Test register, threat review, accessibility findings, release candidate.
+
+**Exit criteria:** All critical cases pass; no unresolved critical security defects; approved risk handling for lesser issues; no false pass for skipped cases.
+
+### S12 — Performance, staging operations and recovery rehearsal
+
+**Gate:** G5  
+**Dependencies:** S11 stable release candidate; approved workload and recovery targets  
+**Traceability:** FR-24; NFR-03,04,05,09,11,12
+
+Implementation activities:
+
+- Provision isolated staging.
+- Configure Vercel, Railway, Cloudflare, PostgreSQL, GCS, Resend, Sentry and Umami.
+- Run k6 workload tests, query profiling and queue recovery.
+- Test backups and coordinated restore/replay.
+- Simulate venue outage, manual numbered collection and reconciliation.
+- Rehearse migrations and rollback/forward recovery.
+- Approve alert thresholds and runbooks.
+
+**Deliverables:** Load and restore evidence, staging smoke results, operational readiness checklist.
+
+**Exit criteria:** AT-17 and NFR-03,04,05,09,11,12 assessed against approved targets; documented incident owners; no production data in staging.
+
+### S13 — UAT, production release and handover
+
+**Gate:** G6  
+**Dependencies:** G5 and stakeholder approval  
+**Traceability:** All FR, AC-M, AT and NFR
+
+Implementation activities:
+
+- Conduct UAT with owner, administrator, collector, reviewer and viewer.
+- Validate real operational procedures using synthetic or approved data.
+- Configure production accounts, secrets, DNS and verified email domain.
+- Verify backup and migration compatibility.
+- Deploy approved artifacts in dependency order.
+- Run production smoke checks.
+- Monitor and hand over support documentation.
+
+**Deliverables:** Approved release, deployment evidence, UAT signoff, support runbook and release notes.
+
+**Exit criteria:** All required scope accepted; operational and security approval; rollback triggers defined; no launch with unresolved critical blockers.
+
+## 6. Workstream implementation strategy
+
+### 6.1 Repository and development environment
+
+Use `apps/web`, `apps/gateway` and one application directory for each of the eleven domain services specified in Design.md. Every backend service gets its own entry point, environment validation, Docker build, health endpoints, test suite and deployment configuration. Persistent services get separate Prisma configuration, credentials, migrations and seed fixtures. Shared packages contain contracts, API clients, UI primitives, validation and observability utilities, not cross-service business repositories.
+
+Local onboarding: install approved pinned Node.js and pnpm versions; clone repository; install with frozen lockfile; copy documented example configuration; start local infrastructure; run service-specific migrations and synthetic seeds; start the gateway, services and web app; execute smoke tests. Record exact commands in README after verifying them. Never put production credentials into source, local fixtures or AI prompts. CI must reproduce the documented install and build process.
+
+### 6.2 Backend delivery sequence
+
+| Deployment unit | Foundation / implementation | Integration evidence |
+|---|---|---|
+| Gateway | S1–S2 | Routes, limits, identity checks, correlation IDs, error contract |
+| Authentication | S2, email integration S9 | Token issuance, revocation, reset and verification |
+| User and Authorization | S2–S3 | Role permissions, assignment isolation, disable access |
+| Wedding Event | S3 | Lifecycle, provisioning and archive restrictions |
+| Guest Management | S4 | Scoped search, group membership, CSV validation |
+| Gift Management | S5–S7 | Decimal accuracy, authoritative state, idempotency, concurrency |
+| Collection and Verification | S5–S7 | Session validation, reviewer queue and correction requests |
+| Reporting | S8 | Projections, snapshots, replay and export authorization |
+| Invitation and RSVP | S9 | Delivery and response state, conditional external token |
+| Notification | Adapter from S2; full S9 | In-app, provider retry and delivery evidence |
+| File Management | Contract S1; adapter before S8; full S10 | Private object lifecycle and signed access |
+| Audit Log | Foundation S1; incremental through S10 | Append-oriented history and redaction |
+
+Build each endpoint with request validation, permission checks, resource ownership, bounded pagination where applicable, consistent error semantics, OpenAPI documentation and tests. Do not add a cross-service database join for convenience. For required synchronous decisions use authoritative APIs with bounded timeouts and fail closed on unknown access. For side effects use outbox-backed durable events, versioned contracts and idempotent consumers. Avoid circular synchronous dependencies, particularly Gift and Collection. Require explicit service authentication and correlation identifiers on internal calls.
+
+### 6.3 Database implementation strategy
+
+1. Review service-owned entity models and invariants from Design.md; turn logical Prisma model specifications into executable schemas only after field and currency decisions are approved.
+2. Provision independent logical databases or approved equivalent isolation with service-scoped credentials; prove that one service cannot read/write another service's private persistence.
+3. Implement migration history and synthetic seed datasets separately per service. Include two events owned by separate users and permission variants for collector, reviewer, owner, viewer and platform admin.
+4. Implement constraints, indexes and transactional updates for uniqueness, idempotency, version checks, effective gift revisions, outbox and inbox deduplication.
+5. Exercise migrations on clean and populated staging databases; use expand/contract patterns for breaking schema changes, and run migration jobs once rather than on every replica startup.
+6. Establish pooling, backups, restore testing, service-specific retention and coordinated recovery. After restoration reconcile outbox, inbox, projection checkpoints and authoritative gift totals.
+
+Financial data is never represented with binary floating-point calculations. Use the approved decimal precision and canonical decimal strings at API boundaries. KHR and USD remain separate, and estimated physical gift value does not enter verified cash totals. Correction approval creates a new revision without destroying the previous record. Database transaction and concurrency behavior must be tested against real PostgreSQL, not mocks alone.
+
+### 6.4 Frontend and UI/UX delivery
+
+| Sprint | Frontend surfaces | Critical UX evidence |
+|---|---|---|
+| S1–S2 | Design tokens, layout, login, reset, profile, users and roles | Keyboard navigation, secure session states, responsive shell |
+| S3–S4 | Event selector, event details, guest list/forms, CSV preview, groups | Event cache isolation, clear validation, pagination |
+| S5–S7 | Fast guest lookup, cash/physical forms, sessions, review queue, history | Mobile entry, explicit currency, safe retry, concurrent-review conflict |
+| S8 | Dashboard, reports, charts, export status | Native currency display, freshness, authorized download |
+| S9 | Invitation, RSVP, notification center | Status labels, conditional RSVP privacy, delivery error visibility |
+| S10 | Files, settings, administration, audit | Private upload feedback, permission-aware navigation |
+| S11–S13 | Cross-page polish, accessibility, UAT | Responsive and assistive-technology tests, operational feedback |
+
+Use the Design.md wedding-inspired palette, light/dark themes, consistent semantic statuses, shadcn/ui components, Tailwind tokens, React Hook Form and Zod. Use TanStack Query for server state and event-scoped cache keys, TanStack Table for management grids, Recharts for charts, Lucide icons for controls. Centralize API error handling and avoid browser exposure of tokens. Design loading, empty, validation, forbidden, expired-session, network failure and retry states for every critical workflow. Never rely on hidden navigation as authorization. Use a stable idempotency key for retries of the same submission; a changed payload requires a new operation. Clear event-specific queries and pending UI data when switching events.
+
+### 6.5 Financial and event-driven consistency plan
+
+Gift Management is the sole authority for effective verified amount and gift state. Collection and Verification owns sessions, assignments and workflow requests; it must not mutate financial state through direct database access. A collection session validation call from Gift may not call back into Gift. Gift commits approved transitions, revision, audit information and outbox record atomically as appropriate to the approved contract. Reporting consumes the event stream idempotently; stale projections are labeled, and reconciliation compares against authoritative totals. Notification and audit delivery failures are monitored and retried without rolling back a committed gift. Select a durable transport in S0 after reliability and operational analysis; Redis is not financial authority. If Redis/BullMQ is selected for jobs, define persistence, retry and failure recovery separately.
+
+### 6.6 Security implementation across sprints
+
+Security is a workstream from S0 rather than a final sprint. S0 reviews threat model, identity lifecycle, provider trust boundaries and privacy decisions. S1 enables secret scanning, dependency scanning, strict environment separation and redacted logging. S2 implements credential hashing, secure cookies, CSRF protection where applicable, rate limiting, JWT validation and revocation. S3–S10 implement event isolation and deny-by-default resource permissions per operation, private file handling, audit records and safe export. S11 performs cross-service negative tests, OWASP ZAP in authorized staging, dependency review and remediation. S12 verifies operational controls, secret rotation and incident playbooks. S13 requires security signoff before production.
+
+No secrets, raw tokens, contact details or sensitive financial payloads in diagnostic telemetry. Super administrators do not have default access to private gift records under the baseline design. Any exception must follow approved policy and be audited. No test bypasses may remain active in deployed environments.
+
+## 7. Requirements-to-sprint traceability
+
+| Requirement | Primary sprint(s) | Module acceptance |
+|---|---|---|
+| FR-01 — Authentication and Authorization | S2 | AC-M01 |
+| FR-02 — User Management | S2 | AC-M02 |
+| FR-03 — Dashboard and Analytics | S8 | AC-M03 |
+| FR-04 — Wedding Event Management | S3 | AC-M04 |
+| FR-05 — Wedding Information Management | S3 | AC-M05 |
+| FR-06 — Guest Management | S4 | AC-M06 |
+| FR-07 — Guest Group and Category Management | S4 | AC-M07 |
+| FR-08 — Invitation Management | S9 | AC-M08 |
+| FR-09 — RSVP Management | S9 | AC-M09 |
+| FR-10 — Gift Management | S5 | AC-M10 |
+| FR-11 — Cash Gift Management | S5 | AC-M11 |
+| FR-12 — Physical Gift Management | S5 | AC-M12 |
+| FR-13 — Gift Collection Management | S5–6 | AC-M13 |
+| FR-14 — Gift Verification and Confirmation | S6–7 | AC-M14 |
+| FR-15 — Gift Transaction History | S7 | AC-M15 |
+| FR-16 — Financial Summary and Reporting | S8 | AC-M16 |
+| FR-17 — Notification Management | S2,9 | AC-M17 |
+| FR-18 — Audit Logs and Activity Tracking | S1–10 | AC-M18 |
+| FR-19 — System Settings | S3,10 | AC-M19 |
+| FR-20 — File and Image Management | S1,8,10 | AC-M20 |
+| FR-21 — Role and Permission Management | S2–3 | AC-M21 |
+| FR-22 — Export and Document Generation | S4,8,10 | AC-M22 |
+| FR-23 — Security and Access Management | S0–13 | AC-M23 |
+| FR-24 — System Monitoring and Error Tracking | S1–13 | AC-M24 |
+
+All BR-01–12 rules must be mapped to affected stories and tests from PRD section 5. No rule is retired by sequencing. Each requirement has implementation evidence, automated test identifiers, review status and UAT result recorded in the release register. Module acceptance scenarios and cross-module tests are distinct; passing one does not imply the other passed.
+
+## 8. Testing and quality assurance plan
+
+| Test layer | Tool / approach | Execution |
+|---|---|---|
+| Unit | Jest, deterministic decimal and state fixtures | Every PR |
+| Integration | Jest/Supertest, real isolated PostgreSQL, provider test adapters | Affected PR and staging |
+| API / contracts | OpenAPI validation, Supertest, Postman collections, event schema tests | Every contract change |
+| E2E | Playwright with synthetic user roles and events | Staging and critical PRs |
+| Security | Negative permission tests, dependency/secret scans, OWASP ZAP | PR checks; full authorized staging run S11 |
+| Performance | k6, query profiling and queue lag metrics | S12 and major workload changes |
+| Accessibility | Automated checks plus keyboard/screen reader/manual contrast review | Each UI story and S11 |
+| Recovery | Isolated backup restoration, event replay and reconciliation | S12 and scheduled operational drills |
+| UAT | Stakeholder scripts for real workflows, synthetic or approved records | S13 |
+
+### 8.1 Cross-module acceptance execution
+
+| Test | Verification evidence | First execution target |
+|---|---|---|
+| AT-01 | Cross-event gift read denied; no leaked fields | S5, repeat S11 |
+| AT-02 | Identical retry returns same gift and one contribution | S5 |
+| AT-03 | Changed payload with reused key conflicts | S5 |
+| AT-04 | Concurrent reviewers yield one valid transition | S6 |
+| AT-05 | Self-verification denied absent approved exception | S6 |
+| AT-06 | Native currency totals and pending/physical exclusion | S5, S8 |
+| AT-07 | Correction changes effective total only on approval | S7 |
+| AT-08 | Email outage does not undo committed gift | S9 |
+| AT-09 | Duplicate event produces one consumer effect | S7–S9 |
+| AT-10 | Invalid CSV rows and spreadsheet formula injection handled | S4, S8 |
+| AT-11 | Revoked external RSVP reference denied (conditional) | S9 |
+| AT-12 | Expired signed URL fails; renewal requires authorization | S10 |
+| AT-13 | Revoked assignment blocks export download | S8, S10 |
+| AT-14 | Archived event blocks gift submission | S6 |
+| AT-15 | Disabled account loses protected access per approved contract | S2 |
+| AT-16 | Projection freshness and reconciliation verified | S8 |
+| AT-17 | Restore meets approved RPO/RTO and integrity requirements | S12 |
+| AT-18 | Network interruption and retry produce no duplicate gift | S5 |
+| AT-19 | Keyboard-only critical workflow succeeds | S11 |
+| AT-20 | Invalid/oversize upload rejected without public artifact | S10 |
+| AT-21 | Errors and analytics redact sensitive fields | S10–S11 |
+| AT-22 | Event switch during fetch never exposes previous event data | S3–S4, S11 |
+
+Execute all applicable AT cases again at integrated readiness; record conditional AT-11 as not applicable only if external RSVP is explicitly excluded. Do not mark unexecuted cases as passing. For each test store environment, commit SHA, fixture version, expected and actual results, date, reviewer and defect references. Retest fixed issues plus affected regression cases.
+
+### 8.2 Non-functional acceptance targets
+
+| PRD ID | Proposed target or required evidence | Gate |
+|---|---|---|
+| NFR-01 | Zero unauthorized cross-event access in negative tests | G1–G5 |
+| NFR-02 | Exact monetary calculations and reconciliation | G3–G5 |
+| NFR-03 | Proposed p95 reads <500 ms; gift submission <1 s at approved workload, excluding external network latency | G5 |
+| NFR-04 | Health, bounded retries, outage and contingency drills; availability target TBD | G5 |
+| NFR-05 | Proposed RPO 24h, RTO 4h; assess tighter wedding-day needs | G5 |
+| NFR-06 | WCAG 2.2 AA target for critical workflows, with documented checks | G5 |
+| NFR-07 | Approved desktop/mobile browser matrix | G5 |
+| NFR-08 | Strict TypeScript, review, tests, API and migration docs | All gates |
+| NFR-09 | Independent scaling, pagination and async exports under approved workload | G5 |
+| NFR-10 | Approved retention, private files, data minimization and redaction | G5 |
+| NFR-11 | Metrics, correlation, alerts and assigned incident owners | G5 |
+| NFR-12 | Environment isolation, reviewed migrations and recovery rehearsal | G5–G6 |
+
+These are baseline proposed targets, not measurements or guarantees. Determine concurrency, peak submissions, dataset sizes, report workload, availability, file limits, network assumptions and browser versions in S0/S12. Compare observed staging results to approved thresholds. If a target is missed, investigate bottlenecks and re-test; do not redefine the target without approval.
+
+## 9. CI/CD and GitHub delivery workflow
+
+Use main for production-ready code, develop for integration if retained by the team, feature/*, fix/*, hotfix/* and release/* branches. Conventional commit prefixes: feat, fix, docs, refactor, test, security and chore. Protect production and integration branches; require reviewed PRs and passing checks. No direct production pushes by coding agents.
+
+PR pipeline: install frozen dependencies; lint and typecheck; validate contracts; run unit and affected integration tests; validate Prisma migrations; scan dependencies and secrets; build affected applications; require review. Merge pipeline: build versioned artifacts tied to commit SHA, deploy to staging, run migration jobs in dependency order, perform smoke and end-to-end tests. Release pipeline: collect approval, backup evidence and compatibility check, promote reviewed artifacts, run expand-compatible migrations, deploy compatible consumers before new event producers, then gateway and frontend as appropriate; run smoke tests and monitor.
+
+Rollback criteria include unauthorized access, duplicate effective gifts, reconciliation mismatch, sustained critical errors, failed migrations or critical workflow failure. Stop the rollout and notify incident owner. Roll back application artifacts only when compatible with migrated schema and event contracts; otherwise follow reviewed forward-recovery procedure. Do not discard committed gifts or restore blindly over newer records. Document the incident, verify authoritative amounts and resume only after approval.
+
+## 10. Infrastructure and deployment plan
+
+| Provider | Work to complete | Verification |
+|---|---|---|
+| Vercel | Next.js BFF, server-only environment, preview isolation | HTTPS, login flow, no production data in previews |
+| Railway | Gateway and independent NestJS services, private networking, health checks | Restricted ingress, service authentication, restart and readiness tests |
+| PostgreSQL | Service databases, roles, pools, migrations, backups | Isolation tests and restore evidence |
+| Cloudflare | Domain, DNS, compatible TLS and approved WAF policy | DNS/TLS and routing smoke tests; no assumed unsupported proxy |
+| Google Cloud Storage | Private bucket, scoped IAM, signed URLs, lifecycle | Upload validation and access expiry tests |
+| Resend | Verified sending domain, approved SPF/DKIM/DMARC, templates | Delivery and webhook validation, retry test |
+| Sentry | Frontend/backend release tagging, scrubbed errors, alerts | Synthetic errors captured without private payloads |
+| Umami | Privacy-configured application usage metrics | No names, contact details, gift amounts or sensitive route parameters |
+| Broker / jobs | ADR-selected durable transport, retry and dead-letter policy | Replay, deduplication, outage and backlog recovery |
+
+Development, staging and production use separate accounts/projects or approved isolation, databases, credentials, signing keys and buckets. Production access is least privilege; credentials are rotated and managed in provider secret facilities. Validate selected provider plan limits, regional/network requirements, runtime compatibility, pricing and backup functionality before procurement. No live infrastructure has been provisioned or verified by this plan.
+
+## 11. Google Antigravity AI-assisted development workflow
+
+Before coding, read the proposal, PRD, Design, Plan, Task and AGENT files. Select one approved task, inspect the affected code and contracts, identify dependencies and permission boundaries, propose a small implementation approach, and identify test cases. If a requirement or security rule is ambiguous, record the blocker and request a decision rather than inventing business behavior.
+
+Implement narrowly scoped changes on a feature branch. Generate migrations only for the owning service; never reset shared or production databases. Run targeted lint/typecheck/tests and then relevant integration checks; inspect outputs rather than claiming success. Review diff for secret exposure, permissions, cross-event leakage, incorrect money handling, unsafe logging, unexpected dependencies and unrelated changes. Update documentation and task status with actual evidence, then open a PR for human review. Do not merge or deploy without approved workflow. Do not treat agent-generated code or summaries as verification. The [root engineering guide](../AGENT.md) specifies detailed repository rules and task execution templates.
+
+## 12. Project risks, dependencies and mitigations
+
+| Risk | Impact / mitigation | Proposed owner |
+|---|---|---|
+| Service complexity and hosting cost | S0 cost/topology spike; standardized templates and local orchestration | Technical lead / operations |
+| Auth.js/NestJS integration mismatch | Proof of concept for session/token lifecycle before dependent features | Technical lead |
+| Duplicate or inconsistent gifts | Idempotency, exact decimals, versioned transitions, outbox and reconciliation | Backend / QA |
+| Wedding-day network interruption | Venue test, safe retries, numbered manual contingency and reviewed reconciliation; no offline sync | Operations / product |
+| Data exposure | Negative tests, private storage, permission checks, telemetry redaction | Security reviewer |
+| Provider outage or limits | Bounded retries, queue lag alerts, capacity validation and documented fallback | Operations |
+| Late scope expansion | Baseline change review and capacity re-estimation | Product owner |
+| AI-generated defects | Human review, reproducible tests, dependency scans | Technical lead / QA |
+| Delayed account/domain access | Provision and verify in parallel with early development | Operations |
+| Recovery gaps | Restore rehearsal, agreed objectives, coordinated replay | Operations / QA |
+
+Track probability, impact, owner, trigger, mitigation due date and current status in the project risk register. Reassess each sprint. Escalate risks affecting financial integrity, access control or wedding-day availability immediately to the accountable owner. Required dependencies include approved domain and hosting access, test email sender, storage IAM, service credentials, representative synthetic data, decision owners and review capacity.
+
+## 13. Budget, capacity and decision register
+
+No confirmed budget or launch date exists. Under `WG-S0-02` (2026-12-10), solo developer capacity is **20 hours/week** with **no budget committed yet**. Estimate engineering, QA, architecture, operations, review and maintenance effort after S0; record optimistic/likely/pessimistic assumptions against this weekly capacity. Estimate infrastructure from frontend usage, independent backend service resources, PostgreSQL storage/compute/backups, broker or job resources, object storage and egress, email volume, monitoring retention, domain and contingency. Separate one-time setup, monthly operating expenses and labor. Verify actual provider quotations before purchase; establish cost alerts and ownership. No unverified prices or spending commitments are asserted.
+
+| Decision | Required before | Approved G0 Baseline (2026-12-10 — Dim Sareach) |
+|---|---|---|
+| Team size, budget, schedule | G0 planning approval | Solo developer (`20 hrs/wk`, Dim Sareach); provisional `<= $105/mo` prod budget cap (no purchase yet); 2-week reference sprints |
+| Provider topology, versions and broker | S1 | `WG-S0-06`, `ADR-001` (one PG cluster/env, logical DBs, split roles), `ADR-003` (RabbitMQ AMQP 0-9-1 + Outbox/Inbox); `Node >= 22.18.0` (`v26.15.0` verified) |
+| Token lifetimes and revocation | S2 | `ADR-002`: opaque Auth.js BFF cookie + server token store, EdDSA JWKS, `10m` access / `7d` refresh TTLs, `0s` sensitive-action revocation; admin/invite-only registration (`D03`) |
+| Event timezone, lifecycle and reopen authority | S3 | Default `Asia/Phnom_Penh` (per-event configurable); owner or delegated event admin reopen/cancel with audit reason (`D07`) |
+| Guest required fields and CSV import policy | S4 | Guest `name` required, `phone`/`email` optional; CSV **partial-success** (`D10`) |
+| Currency precision/limits, session policy, self-review exception | S5–S6 | `KHR` `0` dec (max `400,000,000`); `USD` `2` dec (max `100,000.00`); active session required; **self-review denied** (`D08`) |
+| Export retention and file type/size limits | S8–S10 | `10 MB` max (`JPEG`/`PNG`/`WEBP`/`PDF`); `7-day` export expiry + fresh download authorization (`D12`) |
+| External RSVP and token expiry | S9 | Staff-only RSVP retained; external guest self-service RSVP deferred (`D11`) |
+| Notification retry limits, audit retention and legal obligations | S9–S12 | Max `5` email retries; `90-day` notification logs; `7-year` financial/audit retention; Resend Free `100/day` batching initially |
+| Workload, availability, browser matrix and RPO/RTO | S12, provisional at S0 | `<= 5,000` guests & `<= 20` concurrent staff/event; `RPO 24h / RTO 4h`; Chrome/Safari/Edge/iOS+Android latest 2 versions (`D13`) |
+| Production release and support coverage | G6 | Pre-deploy go/no-go separated from post-deploy `G6` acceptance (`D14`); independent review flagged before `G5`/`G6` |
+
+Full Khmer/English localization remains future scope unless approved as a change; configurable language preferences stay in initial scope. Never interpret a draft recommendation as authorization to incur costs or deploy.
+
+## 14. Release gates and Definition of Done
+
+| Gate | Required evidence | Approval role |
+|---|---|---|
+| G0 | Baselines reviewed, risk spikes, critical decisions and backlog | Product owner + technical lead |
+| G1 | Reproducible environment, CI, identity and authorization tests | Technical lead + security reviewer |
+| G2 | Multi-event and guest workflows, isolation and import tests | Product + QA |
+| G3 | Cash/physical, verification, corrections and exact reconciliation | Product + technical + QA |
+| G4 | All required modules integrated; reports, exports, notifications, files and settings tested | Product + QA |
+| G5 | Integrated test register, security review, performance, accessibility and recovery evidence | QA + security + operations |
+| G6 | UAT signoff, production backup, migration/rollback plan, smoke tests and support ownership | Product + technical + operations + security |
+| G7 | Incident review, maintenance backlog, monitoring and periodic recovery checks | Operations + product |
+
+Story-level done: approved acceptance criteria met; reviewed code merged through required checks; server-side validation and authorization implemented; service data ownership respected; relevant automated tests pass with recorded output; docs and migration notes updated; accessibility and error states reviewed; no unresolved critical defects; task links to evidence. Release-level done: all required initial scope accepted, conditional behavior explicitly decided, critical security and financial tests pass, approved NFRs met or formally resolved without bypassing critical requirements, tested recovery and incident procedures, production smoke checks and stakeholder signoff. No gate is currently passed merely by writing this plan.
+
+## 15. Production launch checklist
+
+- [ ] Approve UAT, security review, release scope and measurable operational targets.
+- [ ] Confirm domain, TLS, provider plans, service ingress and least-privilege credentials.
+- [ ] Verify production backups and recent restore drill against approved objectives.
+- [ ] Confirm migrations, compatible contracts, artifact versions and rollback/forward-recovery steps.
+- [ ] Verify monitored health endpoints, alerts, on-call ownership and redacted telemetry.
+- [ ] Test login, owner event access, guest lookup, gift submission, verification and authorized report using controlled smoke data.
+- [ ] Reconcile native currency totals and confirm no duplicate or pending amounts enter verified totals.
+- [ ] Confirm invitation/email delivery and private file access where enabled.
+- [ ] Confirm manual contingency supplies and trained collection/review staff.
+- [ ] Record deployment evidence, release notes, known limitations and approval.
+
+## 16. Maintenance and continuous improvement
+
+After release, review errors, latency, queue lag, reconciliation differences, storage/email failures, database saturation and access anomalies using approved alert policies. Assign incident severity and owner; preserve evidence and contain unauthorized access. For venue outages use numbered manual records with guest reference, currency, amount, collector and time; restrict access, enter records through authorized recovery workflow, deduplicate and obtain reviewer approval. This is manual contingency, not automated offline synchronization.
+
+Proposed maintenance cadence: daily automated health/backup checks during active operations, weekly dependency and incident review, monthly capacity/cost and access review, periodic restore and key rotation exercises at approved intervals, and pre-event operational readiness review. Cadences require operations approval. Use future sprints for approved improvements such as full Khmer/English localization, QR check-in, seating, messaging integrations and offline synchronization; none are silently added to first release.
+
+## 17. Documentation deliverables and handover
+
+Maintain README onboarding and local commands; per-service OpenAPI contracts and event schema registry; ADRs; Prisma migrations and synthetic seeds; environment example files; deployment manifests; threat model; access matrix; test register; backup/restore and incident runbooks; operator guide; release notes; and known limitations. Each document has an owner, version and review status. Keep diagrams synchronized with actual deployed topology rather than treating planned diagrams as deployment evidence.
+
+`Docs/Task.md` decomposes each sprint into task identifiers, PRD traceability, dependencies, priority, acceptance criteria and evidence fields. The [root engineering guide](../AGENT.md) specifies coding agent rules, architectural guardrails, allowed workflows and review expectations.
+
+## 18. Approval and current project status
+
+| Approver | Role / Assigned Owner | Status |
+|---|---|---|
+| Product owner | Dim Sareach | **Gate G0 Approved (2026-12-10)** — S0 tasks `WG-S0-01`–`08` complete |
+| Technical lead | Dim Sareach | **Gate G0 Approved (2026-12-10)** — `ADR-001`–`003` approved |
+| QA / security reviewer | Dim Sareach | **Gate G0 Approved (2026-12-10)** — independent review flagged for `G5`/`G6` |
+| Operations owner | Dim Sareach | **Gate G0 Approved (2026-12-10)** — provisional `D13` baseline recorded (no spend committed) |
+
+All six baseline documents (`Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Design.md`, `Docs/Plan.md`, `Docs/Task.md`, and root `AGENT.md`) plus `Docs/WG-S0-01-readiness.md`, `Docs/WG-S0-06-provider-compatibility.md`, and `Docs/architecture/ADR-001`–`003` are synchronized with **Gate `G0` passed (`2026-12-10`)**. Sprint 1 (`WG-S1-01`) is unlocked; no application code, paid infrastructure, or production deployment has been executed yet.
+
+**Final objective:** deliver a secure, auditable and maintainable Wedding Gift Management System through incremental, evidence-based development, preserving all approved initial-release requirements and refusing to compromise financial integrity or event-level privacy for schedule convenience.
+
+### S0 — Initiation, approval and technical feasibility
+
+**Gate:** G0  
+**Inherited traceability:** FR-01, FR-23, FR-24; NFR-01,04,05,12
+**Sprint prerequisites:** Baseline review access
+
+- [x] **WG-S0-01 — Review baseline conflicts and scope**
+  - Priority: P0; dependencies: sprint prerequisites.
+  - Acceptance/evidence: Signed decision log maps all 24 modules; unresolved contradictions have owner and affected task.
+  - Status: **Done — Approved 2026-12-10** by Dim Sareach (Product Owner & Technical Lead). All six baselines reviewed and synchronized with the [root engineering guide](../AGENT.md).
+  - Evidence: [Readiness assessment, module map and decision log](WG-S0-01-readiness.md) (Revision 3 approved 2026-12-10). Verified 24 modules, 300 detailed FR IDs, 12 business rules, 22 cross-module cases, and 12 NFRs. `D01` (root `AGENT.md` path & doc sync) and `D02` (tracker alignment) resolved; `D03`, `D07`–`D12`, `D14`–`D16` approved in direction; `D04`–`D06` and `D13` routed to `WG-S0-03`–`WG-S0-06`.
+  - Tracking: owner Dim Sareach | issue/PR N/A (`.git` not initialized) | reviewer Dim Sareach (2026-12-10) | decisions `D01`, `D02`.
+
+- [x] **WG-S0-02 — Confirm product owner, technical lead, QA and operations responsibilities**
+  - Priority: P0; dependencies: WG-S0-01.
+  - Acceptance/evidence: Named approval owners and capacity assumptions recorded; no invented commitments.
+  - Status: **Done — Approved 2026-12-10** by Dim Sareach.
+  - Evidence: Product Owner, Technical Lead, QA & Security Reviewer, and Operations Owner all assigned to **Dim Sareach**; capacity recorded as **solo developer, 20 hours/week, no budget committed yet** in [Plan.md](Plan.md), [WG-S0-01-readiness.md](WG-S0-01-readiness.md), and §9 below. Governance note (`Plan.md` §3): combined single-person ownership requires independent financial/security review where practical before `G5`/`G6`.
+  - Tracking: owner Dim Sareach | issue/PR N/A | reviewer Dim Sareach (2026-12-10) | decisions `D01`, `D13` (capacity baseline).
+
+- [x] **WG-S0-03 — Prototype Auth.js BFF and NestJS token lifecycle**
+  - Priority: P0; dependencies: WG-S0-01 (satisfied).
+  - Acceptance/evidence: Synthetic login, renewal, revocation and expiry demonstrated; no browser-visible backend token.
+  - Status: **Done — Spike verified (2026-12-10)** with `@auth/core@0.41.3`, NestJS 11, `jose@6.1.x`, `argon2@0.44.0`, `Node v26.15.0`, and `TypeScript 5.9.3` (`strict: true`).
+  - Evidence: [ADR-002 Auth.js BFF & NestJS JWT lifecycle](architecture/ADR-002-auth-bff-jwt-lifecycle.md). Ran `pnpm.cmd run typecheck` (`tsc --noEmit`, exit `0`) and `pnpm.cmd test` (`tsx spike-test.ts`, exit `0`): verified `Argon2id` (`64 MiB/t=3/p=1` at `136ms`), `HttpOnly` opaque BFF cookie with zero browser-visible tokens or `eyJ` strings in `/api/auth/session`, EdDSA JWKS validation (`200` BFF vs `401` forged), `401` expired access token rejection, serialized concurrent refresh (`3 -> 1`), refresh reuse family revocation (`401 REFRESH_TOKEN_REUSE_DETECTED`), fail-closed `503`, and immediate `401` revocation on user disablement.
+  - Tracking: owner Dim Sareach | issue/PR N/A | reviewer Dim Sareach (G0 signoff in `WG-S0-08`) | decision `D04`.
+
+- [x] **WG-S0-04 — Prototype service-owned PostgreSQL and Prisma migrations**
+  - Priority: P0; dependencies: WG-S0-01 (satisfied).
+  - Acceptance/evidence: Two service credentials cannot read/write each other's schema; clean migration succeeds.
+  - Status: **Done — Spike verified (2026-12-10)** against disposable PostgreSQL 16 (`postgres:16-alpine`), `Node v26.15.0`, `Prisma 6.19.3`, `pnpm 12.28.0`.
+  - Evidence: [ADR-001 PostgreSQL isolation](architecture/ADR-001-postgres-isolation.md). Deployed isolated migrations (`20261210_init_gift` as `gift_migrator`, `20261210_init_collection` as `collection_migrator`), generated isolated Prisma clients, and ran `verify.mjs` (exit `0`): verified exact `Decimal(20,4)` totals (`USD=150.00`, `KHR=200000`) and confirmed PostgreSQL `42501` connection denials across databases (`gift_app` -> `wgms_collection_db`, `collection_app` -> `wgms_gift_db`, `gift_migrator` -> `wgms_collection_db`) plus `P2010` DDL denials (`CREATE TABLE`/`DROP TABLE`) on least-privilege runtime roles.
+  - Tracking: owner Dim Sareach | issue/PR N/A | reviewer Dim Sareach (G0 signoff in `WG-S0-08`) | decision `D05`.
+
+- [x] **WG-S0-05 — Evaluate durable broker and transactional outbox**
+  - Priority: P0; dependencies: WG-S0-01 (satisfied), WG-S0-04 (satisfied).
+  - Acceptance/evidence: Duplicate delivery, crash recovery and retry demonstrated; ADR records selection or blocker.
+  - Status: **Done — Spike verified (2026-12-10)** with `rabbitmq:3-alpine`, `postgres:16-alpine`, `amqplib@0.10.x`, `pg@8.16.x`, `Node v26.15.0`.
+  - Evidence: [ADR-003 Durable broker & outbox](architecture/ADR-003-durable-broker-outbox.md). Selected **RabbitMQ (AMQP 0-9-1)** paired with PostgreSQL `OutboxEvent` / `InboxEvent` (`pnpm.cmd test`, exit `0`): proved crash-after-publish recovery + duplicate delivery (`1` duplicate ignored by `InboxEvent`), out-of-order stale `v1` ignored against `v2`, bounded retries (`3` attempts), DLQ routing (`wgms.reporting.gifts.dlq`), and exact Gift-to-Reporting reconciliation (`USD=160.0000`, `KHR=200000.0000`).
+  - Tracking: owner Dim Sareach | issue/PR N/A | reviewer Dim Sareach (G0 signoff in `WG-S0-08`) | decision `D06`.
+
+- [x] **WG-S0-06 — Validate hosting, network and provider compatibility**
+  - Priority: P0; dependencies: WG-S0-01 (satisfied).
+  - Acceptance/evidence: Provider plan, private connectivity, quotas, backup capabilities and cost assumptions documented; no purchase.
+  - Status: **Done — Compatibility assessment documented (2026-12-10)**; zero purchases made.
+  - Evidence: [Provider compatibility & cost assessment](WG-S0-06-provider-compatibility.md). Verified runtime baseline (Node 22/24 LTS; Node 20 EOL on Vercel), Vercel Hobby (non-commercial) vs Pro, Railway Hobby vs Pro (`.railway.internal` private WireGuard mesh, volume backup schedules, RAM/vCPU/egress metering), Cloudflare Full (Strict) TLS & 1 free rate-limit rule, GCS Always Free/signed URL rules, Resend 100/day Free vs Pro & webhook verification, Sentry Developer Free, and Umami Hobby/self-hosted.
+  - Tracking: owner Dim Sareach | issue/PR N/A | reviewer Dim Sareach (G0 signoff in `WG-S0-08`) | decisions `D05`, `D13` (provider inputs complete; budget/workload/RPO-RTO targets remain open in `WG-S0-07`/`G0`).
+
+- [x] **WG-S0-07 — Resolve business and privacy decision register**
+  - Priority: P0; dependencies: WG-S0-01 (satisfied), WG-S0-02 (satisfied).
+  - Acceptance/evidence: Currency precision, review exceptions, RSVP, import, retention and workload decisions approved or explicitly blocked.
+  - Status: **Done — Approved 2026-12-10** by Dim Sareach.
+  - Evidence: Explicit stakeholder approvals recorded in [PRD.md](PRD.md#L1131-L1141), [Design.md](Design.md), [Plan.md](Plan.md), and §9.1 below: KHR 0 decimals (max `400,000,000`), USD 2 decimals (max `100,000.00`), self-review denied, default timezone `Asia/Phnom_Penh`, owner/delegated admin reopen/cancel, admin/invite-only registration, guest `name` required + optional `phone`/`email`, CSV partial-success, staff-only RSVP (`D11`), `10 MB` (`JPEG`/`PNG`/`WEBP`/`PDF`), `7-day` export expiry + fresh download auth, `90-day` notification logs, `7-year` financial/audit retention, max `5` email retries, and provisional `D13` baseline (`<=5,000` guests, `<=20` concurrent staff, `RPO 24h/RTO 4h`, `<= $105/mo` cap, Resend `100/day` batching, latest-2 browsers).
+  - Tracking: owner Dim Sareach | issue/PR N/A | reviewer Dim Sareach (2026-12-10) | decisions `D03`, `D07`–`D16`.
+
+- [x] **WG-S0-08 — Approve G0 and initial backlog**
+  - Priority: P0; dependencies: WG-S0-02 through WG-S0-07 (all satisfied).
+  - Acceptance/evidence: Product and technical signoff; security-critical uncertainties resolved; noncritical blockers recorded.
+  - Status: **Done — Gate G0 Approved (2026-12-10)** by Dim Sareach (Product Owner & Technical Lead).
+  - Evidence: Approved [WG-S0-01-readiness.md](WG-S0-01-readiness.md), [WG-S0-06-provider-compatibility.md](WG-S0-06-provider-compatibility.md), [ADR-001](architecture/ADR-001-postgres-isolation.md), [ADR-002](architecture/ADR-002-auth-bff-jwt-lifecycle.md) (`10m` access / `7d` refresh TTLs), [ADR-003](architecture/ADR-003-durable-broker-outbox.md) (RabbitMQ + Outbox/Inbox), `WG-S0-07` policy baseline (§9.1), and initial S1–S13 backlog. Unlocks Sprint 1 (`WG-S1-01`).
+  - Tracking: owner Dim Sareach | issue/PR N/A | reviewer Dim Sareach (2026-12-10) | gate `G0`.
+
+### S1 — Repository, local orchestration and shared contracts
+
+**Gate:** G1 prerequisite  
+**Inherited traceability:** FR-18, FR-23, FR-24; NFR-08,11,12
+**Sprint prerequisites:** WG-S0-08 (satisfied)
+
+- [x] **WG-S1-01 — Initialize GitHub pnpm monorepo and strict TypeScript**
+  - Priority: P0; dependencies: sprint prerequisites (satisfied).
+  - Acceptance/evidence: Clean clone installs from lockfile; lint/typecheck/build scripts documented.
+  - Status: **Done — Verified (2026-12-10)** on `Node v26.15.0`, `pnpm 12.28.0`, `Git 2.56.1` (`main` branch).
+  - Evidence: Initialized `.git` (`main`), `.gitignore`, `.env.example` (placeholders only), `pnpm-workspace.yaml` (`apps/*`, `packages/*`, `allowBuilds`), root `package.json`, `pnpm-lock.yaml`, `.prettierrc.json`, `.prettierignore`, `README.md`, `@wgms/typescript-config` (`base.json`, `nestjs.json`, `nextjs.json`), and `@wgms/eslint-config` (`base.mjs`, `nestjs.mjs`, `nextjs.mjs`). Verified `pnpm.cmd install --frozen-lockfile` (exit `0`), `pnpm.cmd run lint` (exit `0`), `pnpm.cmd run typecheck` (exit `0`), `pnpm.cmd run format:check` (exit `0`), `pnpm.cmd run build` (exit `0`), and `pnpm.cmd run test` (`4/4` typescript-config + `1/1` eslint-config tests, exit `0`).
+  - Tracking: owner Dim Sareach | branch `main` (uncommitted local working tree) | reviewer Dim Sareach (pending commit/PR).
+
+- [x] **WG-S1-02 — Scaffold Next.js web, gateway and eleven NestJS applications**
+  - Priority: P0; dependencies: WG-S1-01 (satisfied).
+  - Acceptance/evidence: Each service has independent entry point, config and health checks; no shared runtime DB client.
+  - Status: **Done — Verified (2026-12-10)** across `apps/web` (`Next.js 16.5.1`, `React 19.3.1`, `Tailwind CSS 4` wedding palette tokens), `apps/gateway`, and all 11 domain NestJS services (`auth`, `user`, `event`, `guest`, `invitation`, `gift`, `collection`, `reporting`, `notification`, `file`, `audit`).
+  - Evidence: Each backend app has independent `src/main.ts`, `src/app.module.ts`, Zod-validated `src/config/env.ts`, `src/health/health.controller.ts` (`/health/live`, `/health/ready`), `domain/`/`application/`/`infrastructure/` folders, `Dockerfile`, and Jest tests, with zero shared runtime DB client. Verified `pnpm.cmd install --frozen-lockfile` (exit `0`), `pnpm.cmd run lint`, `typecheck`, `build` (including `next build`), `format:check`, and `test` (`43` passed tests across all `15` packages, exit `0`), plus live HTTP `200` probes on `gateway` (`/health/live`, `/health/ready`), `gift-service` (`/health/live`, `/health/ready`), and `web` (`/api/health/live`, `/api/health/ready`, `/`).
+  - Tracking: owner Dim Sareach | branch `main` | reviewer Dim Sareach.
+
+- [ ] **WG-S1-03 — Configure Docker local PostgreSQL and selected broker**
+  - Priority: P0; dependencies: WG-S1-01 (satisfied).
+  - Acceptance/evidence: Local startup and teardown reproducible; synthetic data only; secrets excluded from Git.
+  - Status: **Review** (2026-12-10). Local infrastructure acceptance checks passed. Human review pending.
+  - Changes: [compose.yaml](../compose.yaml) runs PostgreSQL 16 and RabbitMQ 3 with local-only ports, health checks and named volumes. [.env.example](../.env.example) and [README](../README.md#local-postgresql-and-rabbitmq) cover bootstrap credentials, startup and teardown. Service provisioning remains in `WG-S1-04`.
+  - Evidence: Windows Docker Desktop, Linux engine 29.10.1, Compose 5.8.1. Used project `wgms-s103-ee2f922cbb3f`, generated synthetic credentials and ephemeral loopback ports. With that project selected via `-p`, `docker compose config --quiet`, `up -d --wait --wait-timeout 120`, `ps`, RabbitMQ user authentication, `down`, and a second `up -d --wait --wait-timeout 120` all exited 0. Both services were healthy on both starts. After recreation, `exec -T postgres psql -U postgres -d postgres -c "SELECT 1"` returned 1 and `exec -T rabbitmq rabbitmq-diagnostics -q check_port_connectivity` confirmed port 5672. Final `down --volumes` removed the disposable project's containers, network and volumes (exit 0).
+  - Configuration checks: `docker compose --env-file .env.example config --quiet` rejected empty bootstrap passwords (expected exit 1). `git check-ignore .env` and `prettier --check compose.yaml` passed (exit 0).
+  - Tracking: owner/reviewer Dim Sareach | uncommitted working tree on `main` | no commit, remote or PR | review required before `WG-S1-04`.
+
+- [ ] **WG-S1-04 — Create service-specific Prisma schemas, credentials and migration commands**
+  - Priority: P0; dependencies: WG-S1-02 (satisfied), WG-S1-03 (pending).
+  - Acceptance/evidence: Each service migrates independently; cross-service access denied.
+  - Tracking: owner Dim Sareach | issue/PR TBD | test evidence TBD | reviewer Dim Sareach.
+
+- [ ] **WG-S1-05 — Build shared contracts, validation, API client and UI foundations**
+  - Priority: P0; dependencies: WG-S1-01 (satisfied), WG-S1-02 (satisfied).
+  - Acceptance/evidence: Versioned contracts build; no shared business persistence or unreviewed contract change.
+  - Status: **Ready**.
+  - Tracking: owner Dim Sareach | issue/PR TBD | test evidence TBD | reviewer Dim Sareach.
+
+- [ ] **WG-S1-06 — Implement gateway routing, error envelope, correlation IDs and private metrics**
+  - Priority: P0; dependencies: WG-S1-02, WG-S1-05.
+  - Acceptance/evidence: Invalid payload returns documented error; correlation ID propagates without sensitive data.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S1-07 — Establish audit event envelope, outbox/inbox primitives and synthetic fixtures**
+  - Priority: P0; dependencies: WG-S1-04, WG-S1-05.
+  - Acceptance/evidence: Event IDs and versions persist; replay fixture deduplicates; no secrets in event payload.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S1-08 — Configure GitHub PR checks, dependency and secret scanning**
+  - Priority: P0; dependencies: WG-S1-01 (satisfied), WG-S1-02 (satisfied).
+  - Acceptance/evidence: CI runs lint, typecheck, build, tests and scans; failed check blocks merge.
+  - Status: **Ready**.
+  - Tracking: owner Dim Sareach | issue/PR TBD | test evidence TBD | reviewer Dim Sareach.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S1-09 — Document onboarding, environment examples and local smoke test**
+  - Priority: P0; dependencies: WG-S1-03, WG-S1-04, WG-S1-06, WG-S1-07, WG-S1-08.
+  - Acceptance/evidence: Fresh environment starts required services and passes health checks; commands recorded.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+### S2 — Identity, users, roles and protected application shell
+
+**Gate:** G1  
+**Inherited traceability:** FR-01,02,21,23; AC-M01,02,21,23
+**Sprint prerequisites:** WG-S1-09
+
+- [ ] **WG-S2-01 — Implement credential store and password hashing**
+  - Priority: P0; dependencies: sprint prerequisites.
+  - Acceptance/evidence: Argon2id credential verification tested; no plaintext password persisted or logged.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S2-02 — Implement registration policy, email verification and password reset**
+  - Priority: P0; dependencies: WG-S2-01.
+  - Acceptance/evidence: Expiring single-use reset/verification tokens; enumeration-safe errors; adapter tested before live provider.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S2-03 — Implement token issuance, session expiry, rotation and revocation**
+  - Priority: P0; dependencies: WG-S2-01.
+  - Acceptance/evidence: JWT claims validated; revoked/expired sessions fail under approved contract; replay tested.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S2-04 — Implement User service profiles and activation/deactivation**
+  - Priority: P0; dependencies: WG-S2-01.
+  - Acceptance/evidence: Disabled users lose access under revocation contract; profile fields validated.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S2-05 — Implement role/permission catalogue and delegated assignments**
+  - Priority: P0; dependencies: WG-S2-04.
+  - Acceptance/evidence: Permission changes enforce delegation ceiling; no role escalation; audit emitted.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S2-06 — Implement gateway and service authorization guards**
+  - Priority: P0; dependencies: WG-S2-03, WG-S2-05.
+  - Acceptance/evidence: Direct service access and cross-scope ID requests denied; deny by default.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S2-07 — Implement Auth.js BFF and protected application shell**
+  - Priority: P0; dependencies: WG-S2-03, WG-S2-06.
+  - Acceptance/evidence: Secure cookie and CSRF controls; no access token in client storage; session failure redirects safely.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S2-08 — Build login, recovery, account and user/role screens**
+  - Priority: P0; dependencies: WG-S2-02, WG-S2-04, WG-S2-05, WG-S2-07.
+  - Acceptance/evidence: Forms have accessible labels, loading/error states and permission-aware actions.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S2-09 — Persist authentication and permission audit events**
+  - Priority: P0; dependencies: WG-S2-03, WG-S2-05.
+  - Acceptance/evidence: Actor, action, timestamp and correlation recorded; tokens and passwords redacted.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S2-10 — Run identity integration and negative security tests**
+  - Priority: P0; dependencies: WG-S2-06, WG-S2-07, WG-S2-08, WG-S2-09.
+  - Acceptance/evidence: AC-M01,02,21,23 and AT-15 pass; AT-01 prerequisites verified with synthetic resources.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S2-11 — Approve G1**
+  - Priority: P0; dependencies: WG-S2-10.
+  - Acceptance/evidence: Technical and security reviewers approve CI, environment, identity and authorization evidence.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+### S3 — Wedding events, details and event-level assignments
+
+**Gate:** G2 prerequisite  
+**Inherited traceability:** FR-04,05; AC-M04,05
+**Sprint prerequisites:** WG-S2-11
+
+- [ ] **WG-S3-01 — Implement Wedding Event schema and lifecycle transitions**
+  - Priority: P0; dependencies: sprint prerequisites.
+  - Acceptance/evidence: Valid transition matrix enforced; archive and reopen audited; invalid transitions denied.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S3-02 — Implement owner provisioning and assignment reconciliation**
+  - Priority: P0; dependencies: WG-S3-01.
+  - Acceptance/evidence: Partial assignment failure leaves event inaccessible until safe reconciliation.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S3-03 — Implement event settings, timezone and wedding metadata APIs**
+  - Priority: P0; dependencies: WG-S3-01, WG-S3-02.
+  - Acceptance/evidence: Explicit timezone and validated metadata; event scope enforced on every request.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S3-04 — Implement staff assignment APIs and delegation tests**
+  - Priority: P0; dependencies: WG-S3-02.
+  - Acceptance/evidence: Owner/admin assign only permitted event roles; cross-event references rejected.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S3-05 — Build event list, create/edit, details, selector and archive controls**
+  - Priority: P0; dependencies: WG-S3-03, WG-S3-04.
+  - Acceptance/evidence: Responsive event workflow; permission checks and archive read-only behavior reflected.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S3-06 — Implement event-aware query caching and context switch cancellation**
+  - Priority: P0; dependencies: WG-S3-05.
+  - Acceptance/evidence: AT-22: late responses from previous event never render in new context.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S3-07 — Run event isolation, lifecycle and provisioning tests**
+  - Priority: P0; dependencies: WG-S3-02, WG-S3-03, WG-S3-04, WG-S3-06.
+  - Acceptance/evidence: Owner A denied event B; AC-M04,05 pass; audit records present.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+### S4 — Guest administration, categories and groups
+
+**Gate:** G2  
+**Inherited traceability:** FR-06,07; AC-M06,07
+**Sprint prerequisites:** WG-S3-07
+
+- [ ] **WG-S4-01 — Implement event-scoped guest schema, validation and archive**
+  - Priority: P0; dependencies: sprint prerequisites.
+  - Acceptance/evidence: Guest references and nonblank names validated; archived records preserved.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S4-02 — Implement category/group schemas and membership APIs**
+  - Priority: P0; dependencies: WG-S4-01.
+  - Acceptance/evidence: Cross-event membership rejected; category deletion follows approved reference policy.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S4-03 — Implement guest search, filters, pagination and duplicate hints**
+  - Priority: P0; dependencies: WG-S4-01, WG-S4-02.
+  - Acceptance/evidence: Indexed query bounded; hints do not forbid legitimate same-name guests.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S4-04 — Implement CSV preview, row validation and import job**
+  - Priority: P0; dependencies: WG-S4-01, WG-S4-02.
+  - Acceptance/evidence: Approved partial/all-or-nothing policy applied; invalid rows reported; retries safe.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S4-05 — Implement authorized guest export and formula neutralization**
+  - Priority: P0; dependencies: WG-S4-03.
+  - Acceptance/evidence: Export filters and event scope enforced; spreadsheet formulas cannot execute from guest text.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S4-06 — Build guest list, details, forms, group views and import/export UI**
+  - Priority: P0; dependencies: WG-S4-02, WG-S4-03, WG-S4-04, WG-S4-05.
+  - Acceptance/evidence: Accessible mobile lookup; error rows visible; no unrelated guest data.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S4-07 — Run guest module and isolation tests**
+  - Priority: P0; dependencies: WG-S4-06.
+  - Acceptance/evidence: AC-M06,07 and AT-10,22 pass; import policy evidence attached.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S4-08 — Approve G2**
+  - Priority: P0; dependencies: WG-S4-07.
+  - Acceptance/evidence: Product and QA approve events and guest workflows and isolation tests.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+### S5 — Gift records, cash and physical gift submission
+
+**Gate:** G3 prerequisite  
+**Inherited traceability:** FR-10,11,12; AC-M10,11,12
+**Sprint prerequisites:** WG-S4-08
+
+- [ ] **WG-S5-01 — Implement Gift service authoritative schema and immutable revisions**
+  - Priority: P0; dependencies: sprint prerequisites.
+  - Acceptance/evidence: Migration creates gift, revision, idempotency and outbox records; no cross-service foreign keys.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S5-02 — Implement currency precision and exact decimal validation**
+  - Priority: P0; dependencies: WG-S5-01.
+  - Acceptance/evidence: Positive allowed amounts parsed from strings; KHR/USD separate; no float or implicit conversion.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S5-03 — Implement gift references and idempotent submission transaction**
+  - Priority: P0; dependencies: WG-S5-01, WG-S5-02.
+  - Acceptance/evidence: Same key/payload returns original ID; changed payload conflicts; crash does not duplicate gift.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S5-04 — Implement basic Collection session and assignment contract**
+  - Priority: P0; dependencies: WG-S5-01.
+  - Acceptance/evidence: Event, active session and collector assignment verified via service contract; failure denies mutation.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S5-05 — Implement gift cash/physical API and category validation**
+  - Priority: P0; dependencies: WG-S5-03, WG-S5-04.
+  - Acceptance/evidence: Guest/event match; physical estimate optional and currency required when present; pending default.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S5-06 — Implement gift list, details and mobile submission forms**
+  - Priority: P0; dependencies: WG-S5-05.
+  - Acceptance/evidence: Cash/physical forms use appropriate validation; retry preserves key; no false success.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S5-07 — Integrate attachment reference contract and audit/outbox publishing**
+  - Priority: P0; dependencies: WG-S5-05.
+  - Acceptance/evidence: Invalid file reference denied; creation event committed with gift; private upload deferred to S10.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S5-08 — Run submission, monetary and interrupted network tests**
+  - Priority: P0; dependencies: WG-S5-06, WG-S5-07.
+  - Acceptance/evidence: AC-M10–12 and AT-02,03,06,18 tested; pending amount excluded from verified totals.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+### S6 — Collection sessions and verification
+
+**Gate:** G3 prerequisite  
+**Inherited traceability:** FR-13,14; AC-M13,14
+**Sprint prerequisites:** WG-S5-08
+
+- [ ] **WG-S6-01 — Implement full collection session lifecycle and assignments**
+  - Priority: P0; dependencies: sprint prerequisites.
+  - Acceptance/evidence: Open/close/reopen transitions audited; unauthorized staff denied.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S6-02 — Implement verification queue and review request workflow**
+  - Priority: P0; dependencies: WG-S6-01.
+  - Acceptance/evidence: Assigned reviewers see only authorized records; reason and status validated.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S6-03 — Implement authoritative Gift decision transaction with expected version**
+  - Priority: P0; dependencies: WG-S6-02.
+  - Acceptance/evidence: Concurrent decisions yield one winner; rejected/needs-correction require reason; outbox atomic.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S6-04 — Enforce separation of duties and resubmission**
+  - Priority: P0; dependencies: WG-S6-03.
+  - Acceptance/evidence: Self-approval denied unless approved exception; correction-required resubmission creates history.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S6-05 — Build collection session overview, staff assignments and summary**
+  - Priority: P0; dependencies: WG-S6-01.
+  - Acceptance/evidence: Session state visible; closed sessions cannot accept new gifts; totals labelled by currency/status.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S6-06 — Build reviewer queue, detail and approval/rejection forms**
+  - Priority: P0; dependencies: WG-S6-02, WG-S6-03, WG-S6-04.
+  - Acceptance/evidence: Conflict prompts refresh; no optimistic verified state before commit.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S6-07 — Run verification and lifecycle tests**
+  - Priority: P0; dependencies: WG-S6-05, WG-S6-06.
+  - Acceptance/evidence: AC-M13,14 and AT-04,05,14 pass; closure race behavior tested against approved policy.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+### S7 — Corrections, transaction history and financial integrity
+
+**Gate:** G3  
+**Inherited traceability:** FR-15,18; AC-M15,18; NFR-02
+**Sprint prerequisites:** WG-S6-07
+
+- [ ] **WG-S7-01 — Implement correction request and proposed immutable revision**
+  - Priority: P0; dependencies: sprint prerequisites.
+  - Acceptance/evidence: Verified original stays effective while correction pending; reason and expected revision required.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S7-02 — Implement correction approval/rejection transaction**
+  - Priority: P0; dependencies: WG-S7-01.
+  - Acceptance/evidence: Approved replacement counted exactly once; rejected proposal leaves prior value unchanged.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S7-03 — Implement gift history and event-scoped audit queries**
+  - Priority: P0; dependencies: WG-S7-02.
+  - Acceptance/evidence: Actor, decision, timestamps and revision details accessible only with permission.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S7-04 — Implement authoritative per-currency reconciliation endpoint**
+  - Priority: P0; dependencies: WG-S7-02.
+  - Acceptance/evidence: Verified cash summed exactly; estimates and unverified gifts excluded; no mixed totals.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S7-05 — Harden outbox dispatch, inbox deduplication and replay recovery**
+  - Priority: P0; dependencies: WG-S7-02.
+  - Acceptance/evidence: Crash/retry does not lose committed event or duplicate consumer effects; dead-letter handling documented.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S7-06 — Build correction request, review and transaction history UI**
+  - Priority: P0; dependencies: WG-S7-03, WG-S7-04.
+  - Acceptance/evidence: Original vs proposed displayed; permissions and conflict/error states tested.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S7-07 — Run integrity, race and replay tests**
+  - Priority: P0; dependencies: WG-S7-05, WG-S7-06.
+  - Acceptance/evidence: AC-M15,18 and AT-07,09 pass; session/event closure races and duplicate events assessed.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S7-08 — Approve G3**
+  - Priority: P0; dependencies: WG-S7-07.
+  - Acceptance/evidence: Product, technical and QA approve exact reconciliation, audit and critical gift workflows.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+### S8 — Reporting, exports and dashboard
+
+**Gate:** G4 prerequisite  
+**Inherited traceability:** FR-03,16,22; AC-M03,16,22
+**Sprint prerequisites:** WG-S7-08
+
+- [ ] **WG-S8-01 — Implement Reporting projection schemas and inbox/checkpoints**
+  - Priority: P1; dependencies: sprint prerequisites.
+  - Acceptance/evidence: Duplicate and out-of-order event handling tested; projection rebuild documented.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S8-02 — Implement report summaries, filters and freshness**
+  - Priority: P1; dependencies: WG-S8-01.
+  - Acceptance/evidence: Event/category/staff/date filters; separate currency/status/physical estimates; reconciliation compares authority.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S8-03 — Implement authorized asynchronous export jobs**
+  - Priority: P1; dependencies: WG-S8-02.
+  - Acceptance/evidence: PDF/CSV/XLSX snapshot includes filters, currency, status and timestamp; download rechecks assignment.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S8-04 — Build report views and export job UI**
+  - Priority: P1; dependencies: WG-S8-02, WG-S8-03.
+  - Acceptance/evidence: Loading/stale/error states, pagination and print view; revoked access prevents download.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S8-05 — Implement dashboard API and permission-filtered metrics**
+  - Priority: P1; dependencies: WG-S8-01, WG-S8-02.
+  - Acceptance/evidence: Restricted totals omitted; counts defined; event cache scoped.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S8-06 — Build dashboard cards, charts and recent activity views**
+  - Priority: P1; dependencies: WG-S8-05.
+  - Acceptance/evidence: Accessible charts and text equivalents; no mixed-currency chart totals.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S8-07 — Run reporting, export and projection tests**
+  - Priority: P1 (release required); dependencies: WG-S8-04, WG-S8-06.
+  - Acceptance/evidence: AC-M03,16,22 and AT-06,09,13,16 pass; reports reconcile to authority.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+### S9 — Invitations, RSVP and notification delivery
+
+**Gate:** G4 prerequisite  
+**Inherited traceability:** FR-08,09,17; AC-M08,09,17
+**Sprint prerequisites:** WG-S4-08, WG-S8-07
+
+- [ ] **WG-S9-01 — Implement invitation records, references, QR and delivery lifecycle**
+  - Priority: P1; dependencies: sprint prerequisites.
+  - Acceptance/evidence: Unguessable revocable reference; delivery state separate from RSVP; guest/event validated.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S9-02 — Implement staff-managed RSVP and history**
+  - Priority: P1; dependencies: WG-S9-01.
+  - Acceptance/evidence: Attendance and companion counts validated; authorized updates audited.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S9-03 — Resolve external RSVP policy and implement only if approved**
+  - Priority: P1; dependencies: WG-S9-01, WG-S9-02.
+  - Acceptance/evidence: Approved scoped token expiry/revocation tested or conditional feature recorded not applicable; staff RSVP remains.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S9-04 — Implement Notification schema, preferences and inbox**
+  - Priority: P1; dependencies: sprint prerequisites.
+  - Acceptance/evidence: Recipient-scoped read state; no unauthorized notification contents.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S9-05 — Implement Resend email adapter, webhook verification and bounded retries**
+  - Priority: P1; dependencies: WG-S9-04.
+  - Acceptance/evidence: Invalid signature rejected; provider outage isolated; delivery retry deduplicated; verified domain prerequisite.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S9-06 — Connect invitation, authentication and gift event notifications**
+  - Priority: P1; dependencies: WG-S9-01, WG-S9-05.
+  - Acceptance/evidence: No duplicate notifications on replay; email contains minimal approved information.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S9-07 — Build invitation, RSVP and notification UI**
+  - Priority: P1; dependencies: WG-S9-02, WG-S9-03, WG-S9-06.
+  - Acceptance/evidence: Authorized send/resend/cancel, staff RSVP and status views; external route only if approved.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S9-08 — Run invitation and notification integration tests**
+  - Priority: P1 (release required); dependencies: WG-S9-07.
+  - Acceptance/evidence: AC-M08,09,17 and AT-08,09,11 (conditional) evaluated; outage does not roll back gifts.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+### S10 — Private files, settings and extended integration
+
+**Gate:** G4  
+**Inherited traceability:** FR-19,20,24; AC-M19,20,24
+**Sprint prerequisites:** WG-S8-07, WG-S9-08
+
+- [ ] **WG-S10-01 — Implement private GCS file metadata and upload intent lifecycle**
+  - Priority: P1; dependencies: sprint prerequisites.
+  - Acceptance/evidence: Private object keys, resource association, size/type validation and completion verification.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S10-02 — Implement signed download, deletion and storage lifecycle**
+  - Priority: P1; dependencies: WG-S10-01.
+  - Acceptance/evidence: Current authorization required; short expiry; retention/deletion policy enforced.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S10-03 — Integrate event/gift images and report file downloads**
+  - Priority: P1; dependencies: WG-S10-02.
+  - Acceptance/evidence: Cross-event file refs and revoked exports denied; upload errors recoverable.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S10-04 — Implement platform, event and user settings APIs**
+  - Priority: P1; dependencies: sprint prerequisites.
+  - Acceptance/evidence: Scope, approved currency/date/language and notification/upload policies validated; audit emitted.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S10-05 — Build settings screens and finish role-aware administration**
+  - Priority: P1; dependencies: WG-S10-04.
+  - Acceptance/evidence: UI reflects permissions; server denies forbidden changes regardless of UI.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S10-06 — Complete audit export and monitoring integration**
+  - Priority: P0/P1; dependencies: WG-S10-02, WG-S10-04.
+  - Acceptance/evidence: Authorized logs only; redaction, correlation, health and alert ownership documented.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S10-07 — Run private files, settings and integration tests**
+  - Priority: P1; dependencies: WG-S10-03, WG-S10-05, WG-S10-06.
+  - Acceptance/evidence: AC-M19,20,24 and AT-12,13,20,21 pass; all modules demonstrated.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S10-08 — Approve G4**
+  - Priority: P0/P1; dependencies: WG-S10-07.
+  - Acceptance/evidence: Product and QA approve complete initial scope and document conditional decisions.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+### S11 — Integrated testing, security and accessibility
+
+**Gate:** G5 prerequisite  
+**Inherited traceability:** NFR-01,02,06,07,08,10; all FR
+**Sprint prerequisites:** WG-S10-08
+
+- [ ] **WG-S11-01 — Execute all module acceptance and cross-module test cases**
+  - Priority: P0; dependencies: sprint prerequisites.
+  - Acceptance/evidence: AC-M01–24 and AT-01–22 tracked; conditional or blocked cases have reasons, not false passes.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S11-02 — Run real PostgreSQL concurrency and rollback/replay tests**
+  - Priority: P0; dependencies: sprint prerequisites.
+  - Acceptance/evidence: Financial transitions, idempotency, outbox and projection convergence validated under contention.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S11-03 — Run security tests and OWASP ZAP against authorized staging/local targets**
+  - Priority: P0; dependencies: sprint prerequisites.
+  - Acceptance/evidence: Cross-event, privilege escalation, session, injection, upload, rate limits and redaction results recorded.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S11-04 — Run Playwright desktop/mobile and browser matrix**
+  - Priority: P0; dependencies: sprint prerequisites.
+  - Acceptance/evidence: Critical workflows pass supported browsers; network retry and event switch regression covered.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S11-05 — Run accessibility review and keyboard/screen-reader checks**
+  - Priority: P0; dependencies: WG-S11-04.
+  - Acceptance/evidence: AT-19 and NFR-06 assessed; labels, contrast, focus and errors documented.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S11-06 — Triage defects, fix and rerun regressions**
+  - Priority: P0; dependencies: WG-S11-01, WG-S11-02, WG-S11-03, WG-S11-04, WG-S11-05.
+  - Acceptance/evidence: No unresolved critical defects; residual risks reviewed; test evidence linked.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S11-07 — Prepare release candidate and security review**
+  - Priority: P0; dependencies: WG-S11-06.
+  - Acceptance/evidence: Immutable artifact IDs, dependency scans and reviewed threat model recorded.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+### S12 — Performance, staging operations and recovery rehearsal
+
+**Gate:** G5  
+**Inherited traceability:** FR-24; NFR-03,04,05,09,11,12
+**Sprint prerequisites:** WG-S11-07
+
+- [ ] **WG-S12-01 — Confirm workload, capacity, recovery and alert targets**
+  - Priority: P0; dependencies: sprint prerequisites.
+  - Acceptance/evidence: Stakeholder-approved NFR thresholds; draft targets not silently promoted.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S12-02 — Provision isolated staging and provider configuration**
+  - Priority: P0; dependencies: WG-S12-01.
+  - Acceptance/evidence: Vercel, Railway, Cloudflare, PostgreSQL, GCS, Resend, Sentry, Umami configured without production data; authorized spend only.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S12-03 — Run k6 workloads and query/queue profiling**
+  - Priority: P0; dependencies: WG-S12-02.
+  - Acceptance/evidence: p95 and throughput measured against approved load; backlog recovery and bottlenecks recorded.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S12-04 — Run backup and coordinated restore/replay drill**
+  - Priority: P0; dependencies: WG-S12-02.
+  - Acceptance/evidence: AT-17 measured RPO/RTO; restore reconciles exact currency totals and event checkpoints.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S12-05 — Rehearse migration and rollback/forward recovery**
+  - Priority: P0; dependencies: WG-S12-02, WG-S12-04.
+  - Acceptance/evidence: Compatible schema/artifact sequence documented; rollback does not silently lose gift records.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S12-06 — Exercise venue outage and numbered manual collection**
+  - Priority: P0; dependencies: WG-S12-02.
+  - Acceptance/evidence: Restricted manual record handling, deduplicated re-entry and review reconciled; no offline feature added.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S12-07 — Configure monitoring, redaction, alerts and runbooks**
+  - Priority: P0; dependencies: WG-S12-02.
+  - Acceptance/evidence: Test alerts reach approved owners; logs do not contain private gift data; incident steps documented.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S12-08 — Approve G5**
+  - Priority: P0; dependencies: WG-S12-03, WG-S12-04, WG-S12-05, WG-S12-06, WG-S12-07.
+  - Acceptance/evidence: QA, security and operations sign off NFRs, recovery, integrated testing and residual risks.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+### S13 — UAT, production release and handover
+
+**Gate:** G6  
+**Inherited traceability:** All FR, AC-M, AT and NFR
+**Sprint prerequisites:** WG-S12-08
+
+- [ ] **WG-S13-01 — Conduct role-based UAT and collect signoff**
+  - Priority: P0; dependencies: sprint prerequisites.
+  - Acceptance/evidence: Owner/admin/collector/reviewer/viewer validate approved workflows with protected test data.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S13-02 — Confirm production budget, accounts, secrets, DNS, TLS and email domain**
+  - Priority: P0; dependencies: WG-S13-01.
+  - Acceptance/evidence: Approved spend and least privilege; environment isolation, provider checks and support ownership verified.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S13-03 — Confirm backups, release manifest and migration/rollback plan**
+  - Priority: P0; dependencies: WG-S13-02.
+  - Acceptance/evidence: Tested backup and artifact digests; explicit rollback triggers and recovery owner.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S13-04 — Deploy approved artifacts in dependency order**
+  - Priority: P0; dependencies: WG-S13-03.
+  - Acceptance/evidence: Authorized release only; migration and health checks pass at each step; stop on failure.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S13-05 — Run production smoke tests and financial reconciliation**
+  - Priority: P0; dependencies: WG-S13-04.
+  - Acceptance/evidence: Controlled smoke data; login, event, guest, gift, verification, report, email and file checks; exact totals reconcile.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S13-06 — Monitor launch and hand over support documentation**
+  - Priority: P0; dependencies: WG-S13-05.
+  - Acceptance/evidence: Alerts, operator training, manual contingency, release notes and incident contacts handed over.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-S13-07 — Approve G6**
+  - Priority: P0; dependencies: WG-S13-06.
+  - Acceptance/evidence: Product, technical, operations and security approve release evidence; no critical blockers.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+### POST — Maintenance and continuous improvement
+
+**Gate:** G7 (recurring)  
+**Inherited traceability:** Plan §16; G7; operational NFRs  
+**Sprint prerequisites:** WG-S13-07
+
+- [ ] **WG-POST-01 — Monitor health, backups, reconciliation and incident alerts**
+  - Priority: P1; dependencies: sprint prerequisites.
+  - Acceptance/evidence: Approved cadence and owners; alert incidents and remediation logged.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-POST-02 — Review dependencies, vulnerabilities and access assignments**
+  - Priority: P1; dependencies: WG-POST-01.
+  - Acceptance/evidence: Security patches reviewed and regression tested; stale access removed with audit.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-POST-03 — Review capacity, cost and operational feedback**
+  - Priority: P1; dependencies: WG-POST-01.
+  - Acceptance/evidence: Approved limits tracked; future improvements enter change-controlled backlog.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-POST-04 — Repeat restore, key rotation and pre-event readiness drills**
+  - Priority: P1; dependencies: WG-POST-01.
+  - Acceptance/evidence: Recovery evidence recorded at approved intervals; manual fallback rehearsed.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+- [ ] **WG-POST-05 — Review G7 maintenance evidence**
+  - Priority: P1; dependencies: WG-POST-02, WG-POST-03, WG-POST-04.
+  - Acceptance/evidence: Operations and product review incident trends and next backlog; recurring gate not marked permanently complete.
+  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+
+## 3. Requirement coverage checklist
+
+These subchecks are traceability evidence, not extra independent sprint estimates. Link each to the implementing task/PR and its module acceptance scenario. Preserve original feature wording; conditional items stay conditional.
+
+### FR-01 — Authentication and Authorization — P0
+
+**User story:** As a user, I want secure sign-in so that only authorized people can access wedding data.
+
+
+Provide a secure authentication system.
+
+Features:
+
+- **FR-01-01:** User registration where enabled.
+- **FR-01-02:** User login and logout.
+- **FR-01-03:** Email verification.
+- **FR-01-04:** Forgot password.
+- **FR-01-05:** Password reset.
+- **FR-01-06:** Secure session management.
+- **FR-01-07:** JWT-based API authentication.
+- **FR-01-08:** Auth.js integration.
+- **FR-01-09:** Role-Based Access Control (RBAC).
+- **FR-01-10:** Permission-based authorization.
+- **FR-01-11:** Account activation and deactivation.
+- **FR-01-12:** Session expiration.
+- **FR-01-13:** Session revocation.
+- **FR-01-14:** Login activity tracking.
+- **FR-01-15:** Rate limiting for authentication endpoints.
+
+Security requirements:
+
+- **FR-01-16:** Password hashing using Argon2id or an appropriately configured password hashing algorithm.
+- **FR-01-17:** Secure HTTP-only cookies for browser authentication.
+- **FR-01-18:** CSRF protection where applicable.
+- **FR-01-19:** JWT validation and expiration.
+- **FR-01-20:** Refresh token rotation and revocation if refresh tokens are used.
+- **FR-01-21:** Brute-force protection.
+- **FR-01-22:** Secure password reset tokens.
+
+**Acceptance scenario AC-M01:** Valid credentials establish a session; invalid credentials fail without account disclosure; revoked or expired sessions cannot perform protected operations.
+
+
+### 4.2 User Management — P0
+
+**User story:** As an administrator, I want to manage accounts and assignments so that staff have appropriate access.
+
+
+Manage users who have permission to access the system.
+
+Features:
+
+- **FR-02-01:** Create users.
+- **FR-02-02:** Update user information.
+- **FR-02-03:** View user profiles.
+- **FR-02-04:** Activate and deactivate accounts.
+- **FR-02-05:** Assign roles.
+- **FR-02-06:** Assign permissions.
+- **FR-02-07:** Assign users to wedding events.
+- **FR-02-08:** View user activity.
+- **FR-02-09:** Manage account status.
+
+**Acceptance scenario AC-M02:** Deactivation blocks protected requests; an assignment to event A does not permit access to event B; changes appear in audit history.
+
+
+### 4.3 Dashboard and Analytics — P1
+
+**User story:** As an owner, I want an accurate overview of my wedding operations.
+
+
+Provide a centralized dashboard with important operational information.
+
+Dashboard widgets:
+
+- **FR-03-01:** Total wedding events.
+- **FR-03-02:** Upcoming wedding events.
+- **FR-03-03:** Total registered guests.
+- **FR-03-04:** Confirmed guests.
+- **FR-03-05:** Pending RSVPs.
+- **FR-03-06:** Total cash gifts.
+- **FR-03-07:** Total physical gifts.
+- **FR-03-08:** Total gift records.
+- **FR-03-09:** Gifts awaiting verification.
+- **FR-03-10:** Recent activities.
+- **FR-03-11:** Recent gift collections.
+- **FR-03-12:** Gift collection trends.
+- **FR-03-13:** Event performance summaries.
+
+Dashboard information must respect user roles and event-level permissions.
+
+**Acceptance scenario AC-M03:** Dashboard counts match permitted event filters; currency totals are separate; pending gifts are not included in verified totals.
+
+
+### 4.4 Wedding Event Management — P0
+
+**User story:** As an owner, I want to manage multiple events independently.
+
+
+Allow authorized users to create and manage wedding events.
+
+Features:
+
+- **FR-04-01:** Create wedding events.
+- **FR-04-02:** Update event information.
+- **FR-04-03:** View event details.
+- **FR-04-04:** Archive completed events.
+- **FR-04-05:** Manage event status.
+- **FR-04-06:** Set wedding date and time.
+- **FR-04-07:** Configure event location.
+- **FR-04-08:** Manage event descriptions.
+- **FR-04-09:** Upload wedding images.
+- **FR-04-10:** Manage event-specific settings.
+- **FR-04-11:** Assign administrators and staff.
+- **FR-04-12:** View event activity history.
+
+Suggested event statuses:
+
+- **FR-04-13:** Draft
+- **FR-04-14:** Upcoming
+- **FR-04-15:** Active
+- **FR-04-16:** Completed
+- **FR-04-17:** Archived
+- **FR-04-18:** Cancelled
+
+The system should support multiple wedding events under authorized ownership.
+
+**Acceptance scenario AC-M04:** Creating an event creates an owner assignment; invalid transitions fail; archived events reject writes unless reopened by authorized action.
+
+
+### 4.5 Wedding Information Management — P0
+
+**User story:** As an owner, I want to maintain wedding details.
+
+
+Manage important wedding details.
+
+Information:
+
+- **FR-05-01:** Couple names.
+- **FR-05-02:** Wedding title.
+- **FR-05-03:** Wedding date.
+- **FR-05-04:** Wedding time.
+- **FR-05-05:** Venue information.
+- **FR-05-06:** Wedding location.
+- **FR-05-07:** Contact information.
+- **FR-05-08:** Wedding description.
+- **FR-05-09:** Cover image.
+- **FR-05-10:** Additional wedding images.
+
+**Acceptance scenario AC-M05:** Required fields and valid dates are checked; updates persist and are visible only to authorized users.
+
+
+### 4.6 Guest Management — P0
+
+**User story:** As an administrator, I want to manage and locate guests efficiently.
+
+
+Manage wedding guests in a centralized system.
+
+Features:
+
+- **FR-06-01:** Register guests.
+- **FR-06-02:** Update guest information.
+- **FR-06-03:** View guest profiles.
+- **FR-06-04:** Search guests.
+- **FR-06-05:** Filter guests.
+- **FR-06-06:** Categorize guests.
+- **FR-06-07:** Import guest information using CSV.
+- **FR-06-08:** Export guest information.
+- **FR-06-09:** Manage guest relationships.
+- **FR-06-10:** Track guest attendance.
+- **FR-06-11:** View guest gift history.
+- **FR-06-12:** Detect possible duplicate guest records.
+- **FR-06-13:** Archive guest records.
+
+Guest information:
+
+- **FR-06-14:** Guest name.
+- **FR-06-15:** Phone number.
+- **FR-06-16:** Email address (optional).
+- **FR-06-17:** Address (optional).
+- **FR-06-18:** Guest category.
+- **FR-06-19:** Relationship to the couple.
+- **FR-06-20:** Number of accompanying guests.
+- **FR-06-21:** Notes.
+- **FR-06-22:** Guest status.
+
+Guest categories:
+
+- **FR-06-23:** Family
+- **FR-06-24:** Relatives
+- **FR-06-25:** Friends
+- **FR-06-26:** Colleagues
+- **FR-06-27:** Business Partners
+- **FR-06-28:** Other
+
+**Acceptance scenario AC-M06:** Search and pagination stay event-scoped; duplicate candidates are flagged without blocking legitimate guests; invalid CSV rows are identified.
+
+
+### 4.7 Guest Group and Category Management — P0
+
+**User story:** As an administrator, I want to organize guests into groups.
+
+
+Allow users to organize guests into different groups.
+
+Features:
+
+- **FR-07-01:** Create guest groups.
+- **FR-07-02:** Update group information.
+- **FR-07-03:** Assign guests to groups.
+- **FR-07-04:** Remove guests from groups.
+- **FR-07-05:** Search groups.
+- **FR-07-06:** Filter guests by group.
+- **FR-07-07:** Generate group-based summaries.
+
+**Acceptance scenario AC-M07:** Groups and memberships belong to the same event; filtering returns only matching authorized guests.
+
+
+### 4.8 Invitation Management — P1
+
+**User story:** As an administrator, I want to send and track invitations.
+
+
+Manage wedding invitations and their statuses.
+
+Features:
+
+- **FR-08-01:** Create invitations.
+- **FR-08-02:** Assign invitations to guests.
+- **FR-08-03:** Generate unique invitation references.
+- **FR-08-04:** Generate QR codes.
+- **FR-08-05:** Track invitation status.
+- **FR-08-06:** Send invitations through supported communication channels.
+- **FR-08-07:** Record invitation delivery status.
+- **FR-08-08:** Resend invitations.
+- **FR-08-09:** Cancel invitations.
+
+Invitation statuses:
+
+- **FR-08-10:** Draft
+- **FR-08-11:** Sent
+- **FR-08-12:** Delivered
+- **FR-08-13:** Viewed (when supported)
+- **FR-08-14:** Accepted
+- **FR-08-15:** Declined
+- **FR-08-16:** Cancelled
+
+**Acceptance scenario AC-M08:** Each invitation has a unique revocable reference; delivery failures are recorded; delivery state does not overwrite RSVP state.
+
+
+### 4.9 RSVP Management — P1
+
+**User story:** As an administrator, I want to track attendance responses.
+
+
+Track guest responses to wedding invitations.
+
+Features:
+
+- **FR-09-01:** Accept invitation.
+- **FR-09-02:** Decline invitation.
+- **FR-09-03:** Update attendance response.
+- **FR-09-04:** Record number of accompanying guests.
+- **FR-09-05:** Record special notes.
+- **FR-09-06:** Track pending responses.
+- **FR-09-07:** Generate RSVP reports.
+
+RSVP statuses:
+
+- **FR-09-08:** Pending
+- **FR-09-09:** Attending
+- **FR-09-10:** Not Attending
+- **FR-09-11:** Maybe
+
+**Acceptance scenario AC-M09:** A permitted response updates the intended invitation only; attendee count is nonnegative; response history is retained.
+
+
+### 4.10 Gift Management — P0
+
+**User story:** As a collector, I want to record gifts accurately.
+
+
+The central module of the application.
+
+Manage gifts received from wedding guests.
+
+Features:
+
+- **FR-10-01:** Record new gifts.
+- **FR-10-02:** Search gift records.
+- **FR-10-03:** Update permitted gift information.
+- **FR-10-04:** View gift details.
+- **FR-10-05:** Assign gifts to guests.
+- **FR-10-06:** Link gifts to wedding events.
+- **FR-10-07:** Categorize gifts.
+- **FR-10-08:** Record collection information.
+- **FR-10-09:** Verify gift records.
+- **FR-10-10:** Track gift statuses.
+- **FR-10-11:** View gift history.
+- **FR-10-12:** Prevent accidental duplicate submissions.
+
+Gift categories:
+
+- **FR-10-13:** Cash
+- **FR-10-14:** Physical Gift
+- **FR-10-15:** Other
+
+Each gift record should include:
+
+- **FR-10-16:** Gift reference number.
+- **FR-10-17:** Wedding event.
+- **FR-10-18:** Guest.
+- **FR-10-19:** Gift category.
+- **FR-10-20:** Gift description.
+- **FR-10-21:** Gift value when applicable.
+- **FR-10-22:** Collection date.
+- **FR-10-23:** Collection staff.
+- **FR-10-24:** Verification status.
+- **FR-10-25:** Notes.
+- **FR-10-26:** Attachments where appropriate.
+
+**Acceptance scenario AC-M10:** Submission creates a pending gift; repeated identical idempotency key returns the original result; a different payload with that key fails.
+
+
+### 4.11 Cash Gift Management — P0
+
+**User story:** As a collector, I want to record cash in the received currency.
+
+
+Manage cash contributions received during wedding events.
+
+Features:
+
+- **FR-11-01:** Record cash gifts.
+- **FR-11-02:** Select guest information.
+- **FR-11-03:** Select currency.
+- **FR-11-04:** Enter gift amount.
+- **FR-11-05:** Record collection date.
+- **FR-11-06:** Record collection staff.
+- **FR-11-07:** Add notes.
+- **FR-11-08:** Verify cash records.
+- **FR-11-09:** View cash gift history.
+- **FR-11-10:** Calculate total verified cash gifts.
+- **FR-11-11:** Generate cash gift reports.
+
+Currency requirements:
+
+- **FR-11-12:** Support configurable currencies.
+- **FR-11-13:** Support Cambodian Riel (KHR).
+- **FR-11-14:** Support US Dollar (USD).
+- **FR-11-15:** Store monetary amounts using exact decimal representations.
+- **FR-11-16:** Never use floating-point arithmetic for financial calculations.
+
+Important:
+The system is initially a gift-recording and management platform, not a banking or payment-processing application.
+
+**Acceptance scenario AC-M11:** Positive exact amounts and allowed currencies are accepted; invalid precision fails; verified KHR and USD totals are calculated separately.
+
+
+### 4.12 Physical Gift Management — P0
+
+**User story:** As a collector, I want to record physical gifts.
+
+
+Manage non-cash gifts.
+
+Features:
+
+- **FR-12-01:** Register physical gifts.
+- **FR-12-02:** Record gift descriptions.
+- **FR-12-03:** Record gift categories.
+- **FR-12-04:** Upload gift images.
+- **FR-12-05:** Record estimated value when known.
+- **FR-12-06:** Assign gifts to guests.
+- **FR-12-07:** Track collection information.
+- **FR-12-08:** Update gift status.
+- **FR-12-09:** View physical gift history.
+
+Examples:
+
+- **FR-12-10:** Household appliances.
+- **FR-12-11:** Furniture.
+- **FR-12-12:** Decorations.
+- **FR-12-13:** Kitchen equipment.
+- **FR-12-14:** Personal gifts.
+- **FR-12-15:** Other wedding presents.
+
+**Acceptance scenario AC-M12:** Description is required; optional unknown value is not zero; estimated values never enter cash totals.
+
+
+### 4.13 Gift Collection Management — P0
+
+**User story:** As a collector, I want to submit gifts within my assigned collection session.
+
+
+Support staff who collect and record gifts during wedding activities.
+
+Features:
+
+- **FR-13-01:** Assign collection staff.
+- **FR-13-02:** Create collection sessions.
+- **FR-13-03:** Record collected gifts.
+- **FR-13-04:** Search guests quickly.
+- **FR-13-05:** Track submitted records.
+- **FR-13-06:** Track pending verification.
+- **FR-13-07:** Review collection summaries.
+- **FR-13-08:** Monitor staff collection activities.
+
+Possible workflow:
+
+1. Staff logs into the application.
+2. Staff selects an assigned wedding event.
+3. Staff searches for a guest.
+4. Staff selects the guest.
+5. Staff selects cash or physical gift.
+6. Staff enters gift information.
+7. Staff submits the record.
+8. Authorized personnel verify the record.
+9. The gift becomes part of the verified wedding summary.
+
+**Acceptance scenario AC-M13:** Only active authorized sessions accept submissions; session totals reconcile with gift records; retrying after a timeout cannot duplicate a gift.
+
+
+### 4.14 Gift Verification and Confirmation — P0
+
+**User story:** As a reviewer, I want to approve accurate gift records.
+
+
+Provide a controlled verification process to maintain accurate gift records.
+
+Verification statuses:
+
+- **FR-14-01:** Pending
+- **FR-14-02:** Verified
+- **FR-14-03:** Rejected
+- **FR-14-04:** Requires Correction
+
+Features:
+
+- **FR-14-05:** Review submitted gift records.
+- **FR-14-06:** Confirm gift information.
+- **FR-14-07:** Reject incorrect records.
+- **FR-14-08:** Add verification notes.
+- **FR-14-09:** Track verification users.
+- **FR-14-10:** Track verification timestamps.
+- **FR-14-11:** Maintain verification history.
+
+Verified records should not be silently modified or deleted.
+
+Any correction to an approved record must create an auditable history.
+
+**Acceptance scenario AC-M14:** Only authorized reviewers can transition pending records; self-verification is denied by default; concurrent decisions cannot both succeed.
+
+
+### 4.15 Gift Transaction History — P0
+
+**User story:** As an auditor, I want to inspect gift changes.
+
+
+Provide a complete history of gift-related activities.
+
+Features:
+
+- **FR-15-01:** View gift creation history.
+- **FR-15-02:** View gift updates.
+- **FR-15-03:** View verification history.
+- **FR-15-04:** View rejection history.
+- **FR-15-05:** View correction history.
+- **FR-15-06:** Filter by event.
+- **FR-15-07:** Filter by guest.
+- **FR-15-08:** Filter by staff.
+- **FR-15-09:** Filter by date.
+- **FR-15-10:** Export authorized history.
+
+**Acceptance scenario AC-M15:** Creation, review and approved corrections retain actor, time, reason and previous/effective values; ordinary users cannot modify history.
+
+
+### 4.16 Financial Summary and Reporting — P1
+
+**User story:** As an owner, I want reliable event reports and exports.
+
+
+Provide useful reports for wedding owners and authorized administrators.
+
+Reports:
+
+- **FR-16-01:** Total cash gifts.
+- **FR-16-02:** Cash gifts by currency.
+- **FR-16-03:** Total verified gift records.
+- **FR-16-04:** Physical gift summaries.
+- **FR-16-05:** Gift totals by guest category.
+- **FR-16-06:** Gift totals by collection staff.
+- **FR-16-07:** Gift collection by date.
+- **FR-16-08:** Pending verification reports.
+- **FR-16-09:** Rejected gift reports.
+- **FR-16-10:** Guest contribution summaries.
+- **FR-16-11:** Event-based financial summaries.
+
+Report features:
+
+- **FR-16-12:** Date filtering.
+- **FR-16-13:** Event filtering.
+- **FR-16-14:** Category filtering.
+- **FR-16-15:** Search and pagination.
+- **FR-16-16:** CSV export.
+- **FR-16-17:** Excel export.
+- **FR-16-18:** PDF generation.
+- **FR-16-19:** Print-friendly reports.
+
+Financial reporting must clearly distinguish verified, pending, and rejected records.
+
+**Acceptance scenario AC-M16:** Exports match filters and authorized records; currency and status are labeled; approved corrections count exactly once; stale projections are disclosed.
+
+
+### 4.17 Notification Management — P1
+
+**User story:** As a user, I want relevant notifications.
+
+
+Provide system notifications for important activities.
+
+Examples:
+
+- **FR-17-01:** New user invitation.
+- **FR-17-02:** New wedding event.
+- **FR-17-03:** Invitation delivery.
+- **FR-17-04:** RSVP response.
+- **FR-17-05:** New gift submission.
+- **FR-17-06:** Gift verification.
+- **FR-17-07:** Gift rejection.
+- **FR-17-08:** Password reset.
+- **FR-17-09:** Security alerts.
+
+Notification channels:
+
+- **FR-17-10:** In-app notifications.
+- **FR-17-11:** Email notifications through Resend.
+
+**Acceptance scenario AC-M17:** Notification failure never rolls back a committed gift; retries are bounded; unauthorized recipients cannot receive private event data.
+
+
+### 4.18 Audit Logs and Activity Tracking — P0
+
+**User story:** As an auditor, I want attributable activity records.
+
+
+Record important user and system activities.
+
+Track:
+
+- **FR-18-01:** Authentication activities.
+- **FR-18-02:** User creation.
+- **FR-18-03:** Role changes.
+- **FR-18-04:** Permission changes.
+- **FR-18-05:** Wedding event changes.
+- **FR-18-06:** Guest record changes.
+- **FR-18-07:** Gift submissions.
+- **FR-18-08:** Gift verification.
+- **FR-18-09:** Gift corrections.
+- **FR-18-10:** Report exports.
+- **FR-18-11:** Security-related activities.
+
+Audit records should contain:
+
+- **FR-18-12:** Actor.
+- **FR-18-13:** Action.
+- **FR-18-14:** Resource type.
+- **FR-18-15:** Resource identifier.
+- **FR-18-16:** Timestamp.
+- **FR-18-17:** Relevant change information.
+- **FR-18-18:** Request correlation identifier.
+
+Sensitive information, passwords, authentication tokens, and secret values must never be written to audit logs.
+
+**Acceptance scenario AC-M18:** Critical actions create audit evidence; secrets are excluded; unauthorized users cannot read or alter audit history.
+
+
+### 4.19 System Settings — P1
+
+**User story:** As an administrator, I want controlled configuration.
+
+
+Provide centralized application configuration.
+
+Features:
+
+- **FR-19-01:** Application settings.
+- **FR-19-02:** User preferences.
+- **FR-19-03:** Currency configuration.
+- **FR-19-04:** Date and time configuration.
+- **FR-19-05:** Language configuration.
+- **FR-19-06:** Notification settings.
+- **FR-19-07:** Email settings.
+- **FR-19-08:** Security settings.
+- **FR-19-09:** File upload settings.
+- **FR-19-10:** Event-specific settings.
+
+**Acceptance scenario AC-M19:** Only permitted users change scoped settings; invalid currencies or settings fail; changes are audited.
+
+
+### 4.20 File and Image Management — P1
+
+**User story:** As a user, I want secure attachment access.
+
+
+Use Google Cloud Storage for file storage.
+
+Features:
+
+- **FR-20-01:** Upload wedding images.
+- **FR-20-02:** Upload guest-related documents where permitted.
+- **FR-20-03:** Upload gift images.
+- **FR-20-04:** Upload report attachments where necessary.
+- **FR-20-05:** Manage file metadata.
+- **FR-20-06:** Delete authorized files.
+- **FR-20-07:** Validate file types.
+- **FR-20-08:** Validate file sizes.
+- **FR-20-09:** Generate signed URLs.
+- **FR-20-10:** Restrict access to private files.
+
+---
+
+**Acceptance scenario AC-M20:** Disallowed file types or sizes fail; cross-event access is denied; signed URLs expire; private files are not publicly listed.
+
+
+### 4.21 Role and permission management — P0
+- **FR-21-01:** Create and manage approved role definitions and operation permissions; prevent unauthorized privilege escalation.
+- **FR-21-02:** Assign roles at platform or event scope, with active assignment validation.
+- **FR-21-03:** Audit grants, revocations and role changes; prevent accidental removal of the last authorized platform administrator under an approved policy.
+**Acceptance AC-M21:** A delegated event administrator cannot grant platform privileges; revoked access is rejected; changes are attributable.
+
+### 4.22 Export and document generation — P1
+- **FR-22-01:** Generate CSV, Excel, PDF and print-friendly reports with event, filters, generated timestamp, currency and verification status.
+- **FR-22-02:** Apply authorization at job creation and download; use private storage and expiring links.
+- **FR-22-03:** Escape spreadsheet formula injection and apply approved export retention; heavy jobs expose progress/failure and can be retried.
+**Acceptance AC-M22:** An export matches the filtered report; unauthorized download fails even when the requester knows the job ID.
+
+### 4.23 Security and access management — P0
+- **FR-23-01:** Enforce server-side authorization, session lifecycle, HTTPS, input validation, rate limiting and secure secrets.
+- **FR-23-02:** Protect against cross-event object access, CSRF where applicable, XSS, injection and privilege escalation.
+- **FR-23-03:** Apply secure defaults to logs, files, tokens, email and reports.
+**Acceptance AC-M23:** Negative security tests deny unauthorized operations without disclosing restricted data.
+
+### 4.24 System monitoring and error tracking — P0 foundation, P1 completion
+- **FR-24-01:** Expose service health and readiness; capture sanitized errors, correlation IDs and critical workflow metrics.
+- **FR-24-02:** Monitor queue failures, report freshness, database health, backup status and service availability.
+- **FR-24-03:** Configure Sentry, privacy-conscious Umami analytics and operational alerts; prohibit guest names, contact details, gift amounts and tokens in analytics.
+**Acceptance AC-M24:** Simulated failures generate actionable alerts without sensitive data; health checks distinguish unavailable dependencies.
+
+## 5. Business rules and state machines
+
+| ID | Rule |
+| --- | --- |
+| BR-01 | Every guest, invitation, collection session and gift must belong to an authorized wedding event. |
+| BR-02 | A guest may contribute multiple gifts; duplicate detection must not prohibit legitimate separate contributions. |
+| BR-03 | Cash amounts must be positive, use an allowed currency and comply with configured decimal precision. |
+| BR-04 | KHR and USD totals must be displayed separately. Currency conversion is excluded unless an approved exchange-rate policy is introduced. |
+| BR-05 | Physical gift estimates must not be included in cash totals. Unknown estimated values remain unknown, not zero. |
+| BR-06 | New gift submissions enter Pending status. Only authorized reviewers may verify, reject or request correction. |
+| BR-07 | A verified gift must retain its original record and revision history. An approved correction changes the effective reported value exactly once. |
+| BR-08 | A retried submission with the same event-scoped idempotency key and payload must return the original result; a conflicting payload must be rejected. |
+| BR-09 | Archived events are read-only by default; reopening requires an authorized, audited action. |
+| BR-10 | Invitation references must be unguessable, revocable and limited to the intended invitation. |
+| BR-11 | Reports must identify event, filters, generation time, currency and verification status. |
+| BR-12 | Exports and attachments must enforce the same event-level access rules as the source records. |
+
+
+### 5.1 State Transitions
+
+- Gift: Pending → Verified, Rejected or Requires Correction. Requires Correction → Pending after resubmission. Verified → approved revision through a separate correction workflow, preserving the last approved value until replacement approval.
+- Event: Draft → Upcoming → Active → Completed → Archived. Cancellation and reopening require explicit authorization and audit history.
+- RSVP: Pending → Attending, Not Attending or Maybe; later changes retain the latest response and relevant history.
+- Invitation delivery and RSVP response should be modeled separately, even if the UI presents a combined status.
+
+---
+
+
+### 5.2 Additional proposed validation rules
+
+| Entity | Required validation |
+|---|---|
+| Event | Title, owner, date/time, status; venue and description according to approved form requirements. Store timezone explicitly. |
+| Guest | Event and nonblank name; phone/email optional unless policy requires them; nonnegative companion count. |
+| Invitation | Event, guest, unique reference and delivery state; guest must belong to event. |
+| Cash gift | Event, guest, collector, amount > 0, allowed currency, collection timestamp, idempotency key. Currency precision is configurable; no float arithmetic. |
+| Physical gift | Event, guest, collector, description; optional estimate requires currency if provided. |
+| Verification | Gift reference, reviewer, decision, timestamp; reason mandatory for rejection or correction. |
+| Correction | Expected revision, proposed changes, reason, reviewer decision; original approved value remains effective until approval. |
+| File | Owner resource, event, content type, size, private storage key and authorization. |
+
+### 5.3 Financial calculation rules
+
+For each event and currency, verified cash total = sum of effective approved cash gift amounts. Pending, rejected and correction-required unapproved submissions are excluded. A pending correction to a previously verified gift does not remove the existing approved contribution. Physical estimates are separate from actual cash. Never sum different currencies. Example: verified USD 100 + USD 50 and KHR 200,000; pending USD 20; physical estimate USD 30. Display verified USD 150 and KHR 200,000, pending USD 20 and physical estimate USD 30 separately. If USD 50 is corrected and approved to USD 60, verified USD becomes 160, not 210. Preserve original and revision history.
+
+### 5.4 Concurrency and failure behavior
+
+Use event-scoped idempotency and payload fingerprint for submissions. Conflicting payloads fail; a retry returns the original committed result. Review and correction commands use expected version checks. Financial state and outbox event commit atomically. A report projection may lag but must show its freshness and reconcile with authoritative records. No successful submission may be displayed before durable acknowledgement. During outages show retryable errors; offline sync is not initial scope. Manual contingency records require controlled reconciliation on restoration.
+
+## 6. Key user journeys
+
+### Workflow A: Wedding Event Creation
+
+1. Wedding Owner logs in.
+2. Opens Wedding Events.
+3. Creates a wedding event.
+4. Enters wedding information.
+5. Configures event settings.
+6. Saves the event.
+7. Assigns administrators and staff.
+8. Event becomes available to authorized users.
+
+### Workflow B: Guest Registration and Invitation
+
+1. Administrator opens Guest Management.
+2. Registers a guest.
+3. Assigns a guest category.
+4. Creates an invitation.
+5. Generates a unique invitation reference.
+6. Sends the invitation.
+7. Tracks invitation status.
+8. Records the guest's RSVP.
+
+### Workflow C: Cash Gift Collection
+
+1. Collection Staff logs in.
+2. Selects an assigned wedding event.
+3. Searches for a guest.
+4. Selects Cash Gift.
+5. Enters the amount and currency.
+6. Submits the gift record.
+7. Authorized administrator reviews the record.
+8. Administrator verifies or rejects it.
+9. Verified gift appears in the financial summary.
+
+### Workflow D: Physical Gift Collection
+
+1. Staff searches for a guest.
+2. Selects Physical Gift.
+3. Enters gift description.
+4. Uploads an image if needed.
+5. Submits the record.
+6. Administrator verifies the information.
+7. The record appears in physical gift reports.
+
+### Workflow E: Gift Correction
+
+1. Authorized user identifies an incorrect gift record.
+2. Requests a correction.
+3. Provides a correction reason.
+4. Authorized reviewer approves the correction.
+5. System records the previous and updated values.
+6. Audit history is preserved.
+7. Reports reflect the corrected verified record.
+
+### Workflow F: Final Wedding Report
+
+1. Wedding Owner opens Reports.
+2. Selects a wedding event.
+3. Selects a reporting period.
+4. Reviews verified cash gifts.
+5. Reviews physical gifts.
+6. Reviews pending and rejected records.
+7. Generates the final report.
+8. Exports PDF, CSV, or Excel.
+
+---
+
+
+## 7. UX and navigation requirements
+
+The default route leads to sign-in for unauthenticated users and the authorized dashboard for authenticated users. No public marketing landing page. Scoped external RSVP routes are conditional on approval. Use an event selector, role-aware navigation, breadcrumbs, clear actions, responsive tables and accessible forms. Preserve burgundy, champagne, soft gold, warm white and charcoal design direction; light and dark themes. Critical collection screens must work on phones and tablets. Provide loading, empty, error, denied, stale, success and retry states; destructive actions require confirmation. Never display another event's data while switching events.
+
+### 7.1 Main Navigation
+
+- Dashboard
+- Wedding Events
+- Guests
+- Guest Groups
+- Invitations
+- RSVP
+- Gifts
+- Gift Collection
+- Verification
+- Reports
+- Notifications
+- Users
+- Roles & Permissions
+- Audit Logs
+- Settings
+
+Navigation items must be dynamically restricted according to permissions.
+
+### 7.2 Main Pages
+
+#### Dashboard
+
+- Summary cards.
+- Event statistics.
+- Gift collection charts.
+- Recent activities.
+- Pending tasks.
+
+#### Wedding Events
+
+- Event listing.
+- Create event.
+- Edit event.
+- Event details.
+- Event overview.
+
+#### Guests
+
+- Guest listing.
+- Add guest.
+- Edit guest.
+- Guest details.
+- Guest gift history.
+- Import and export.
+
+#### Invitations
+
+- Invitation listing.
+- Create invitation.
+- Invitation details.
+- Invitation status.
+- RSVP information.
+
+#### Gifts
+
+- Gift listing.
+- Add cash gift.
+- Add physical gift.
+- Gift details.
+- Gift history.
+
+#### Gift Collection
+
+- Collection overview.
+- Collection sessions.
+- Staff assignments.
+- Gift submission.
+
+#### Verification
+
+- Pending verification.
+- Gift details.
+- Approve or reject.
+- Correction history.
+
+#### Reports
+
+- Financial summary.
+- Cash gift reports.
+- Physical gift reports.
+- Guest reports.
+- Event reports.
+- Export tools.
+
+#### Administration
+
+- User management.
+- Role management.
+- Permission management.
+- Audit logs.
+- System settings.
+
+There must be no public marketing landing page.
+
+---
+
+
+## 8. Data ownership and service boundaries
+
+| Service | Authoritative data or responsibility |
+|---|---|
+| API Gateway | Routing, correlation IDs, validation and rate limits; no business data ownership |
+| Authentication | Credentials, token issuance, session lifecycle |
+| User and Authorization | Profiles, roles, permissions, assignments |
+| Wedding Event | Events, wedding details and event settings |
+| Guest Management | Guests, categories, group memberships, imports |
+| Invitation and RSVP | Invitations, delivery metadata, responses |
+| Gift Management | Gifts, amounts, effective approved revisions and verification state |
+| Gift Collection and Verification | Sessions, collector assignments, review workflow requests |
+| Reporting | Read projections, report jobs and export metadata |
+| Notification | Preferences, messages and delivery attempts |
+| File Management | File metadata and authorized storage access |
+| Audit Log | Append-oriented audit records and authorized search |
+
+Each independently deployed service owns its persistence and migrations. No cross-service direct database writes. Gift Management commits financial changes on authorized commands from collection/review workflows. Reporting consumes deduplicated events. Internal calls require service identity. Auth.js manages browser sessions; backend authentication issues API tokens and services validate identity and permissions. API contracts, identifiers, schemas and broker choice are deferred to Design.md.
+
+## 9. Non-functional requirements and quality targets
+
+| ID | Requirement | Acceptance / measurement |
+|---|---|---|
+| NFR-01 | Event isolation and least privilege | All cross-event and role escalation negative tests pass. |
+| NFR-02 | Exact monetary integrity | Decimal arithmetic and reconciliation test suite passes. |
+| NFR-03 | API latency | Proposed p95 <500 ms ordinary reads and <1 s gift submissions at agreed workload, excluding external network latency. |
+| NFR-04 | Availability and resilience | Health checks, bounded retries, timeouts, failure recovery and manual contingency exercised; availability target TBD. |
+| NFR-05 | Backup/recovery | Proposed RPO 24h, RTO 4h; restore exercise against approved targets; assess tighter wedding-day needs. |
+| NFR-06 | Accessibility | WCAG 2.2 AA target; keyboard, labels, contrast and screen-reader checks for critical flows. |
+| NFR-07 | Compatibility | Modern desktop browsers, tablets and phones; supported browser versions TBD. |
+| NFR-08 | Maintainability | Strict TypeScript, documented APIs, reviewed changes, independent migrations, automated tests. |
+| NFR-09 | Scalability | Independently deployable services, pagination, indexed queries, asynchronous heavy reports; capacity TBD. |
+| NFR-10 | Privacy | Private files, redacted logs, minimized data collection, approved retention and deletion policies. |
+| NFR-11 | Observability | Correlation IDs, health, error and critical workflow metrics; alert ownership approved. |
+| NFR-12 | Deployment safety | Separate environments, secret management, CI checks and rollback/forward recovery runbooks. |
+
+## 10. Technology constraints
+
+### 10.1 Development and Code Management
+
+| Category                | Technology         |
+| ----------------------- | ------------------ |
+| AI Coding Environment   | Google Antigravity |
+| Code Repository         | GitHub             |
+| Version Control         | Git                |
+| Development Methodology | Agile SDLC         |
+
+### 10.2 Frontend
+
+| Category             | Technology      |
+| -------------------- | --------------- |
+| Framework            | Next.js         |
+| Programming Language | TypeScript      |
+| UI Framework         | Tailwind CSS    |
+| UI Components        | shadcn/ui       |
+| Form Management      | React Hook Form |
+| Validation           | Zod             |
+| API Communication    | REST API        |
+| Data Fetching        | TanStack Query  |
+| Icons                | Lucide Icons    |
+| Charts               | Recharts        |
+| Table Management     | TanStack Table  |
+
+### 10.3 Backend
+
+| Category             | Technology                              |
+| -------------------- | --------------------------------------- |
+| Backend Framework    | NestJS                                  |
+| Programming Language | TypeScript                              |
+| ORM                  | Prisma                                  |
+| API Style            | REST API                                |
+| API Documentation    | Swagger / OpenAPI                       |
+| Validation           | class-validator or Zod-based validation |
+| Background Jobs      | BullMQ where appropriate                |
+| Authentication       | Auth.js / JWT                           |
+
+### 10.4 Database and Storage
+
+| Category      | Technology           |
+| ------------- | -------------------- |
+| Main Database | PostgreSQL           |
+| ORM           | Prisma               |
+| File Storage  | Google Cloud Storage |
+| Cache         | Redis, when required |
+
+### 10.5 Authentication and Security
+
+| Category           | Technology                     |
+| ------------------ | ------------------------------ |
+| Authentication     | Auth.js                        |
+| API Authentication | JWT                            |
+| Password Hashing   | Argon2id                       |
+| Authorization      | RBAC + Permission-based Access |
+| Transport Security | HTTPS                          |
+| API Security       | Rate Limiting                  |
+| Secret Management  | Environment Secrets            |
+| Validation         | Server-side Validation         |
+
+### 10.6 Hosting and Infrastructure
+
+| Category         | Technology           |
+| ---------------- | -------------------- |
+| Frontend Hosting | Vercel               |
+| Backend Hosting  | Railway              |
+| Domain and DNS   | Cloudflare           |
+| Email Service    | Resend               |
+| File Storage     | Google Cloud Storage |
+| Error Monitoring | Sentry               |
+| Analytics        | Umami                |
+
+---
+
+
+## 11. Acceptance test catalogue
+
+The module acceptance scenarios in section 4 are supplemented by these cross-module tests. Test data must be synthetic or approved and protected. Every failure case must assert no unauthorized state change.
+
+| Test | Setup/action | Expected result |
+|---|---|---|
+| AT-01 | Owner A requests event B gift by ID | Denied; no data leakage. |
+| AT-02 | Collector submits same request twice | Same gift ID; one record and one effective contribution. |
+| AT-03 | Same idempotency key, changed amount | Conflict; original unchanged. |
+| AT-04 | Two reviewers act concurrently | Only one valid transition succeeds. |
+| AT-05 | Collector tries own verification | Denied unless approved exception policy applies. |
+| AT-06 | Mixed KHR/USD, pending and physical gifts | Separate exact verified totals; no estimates included. |
+| AT-07 | Verified correction requested then approved | Old value until approval; new value counted once; history preserved. |
+| AT-08 | Notification provider unavailable | Gift stays committed; failure visible and retry scheduled per policy. |
+| AT-09 | Duplicate domain event delivered | Reporting and notification effects deduplicated. |
+| AT-10 | CSV contains invalid rows and formula text | Row errors identified; export safely escaped; approved import policy applied. |
+| AT-11 | Revoked RSVP reference used | Denied; no unrelated guest information disclosed. Conditional on external RSVP approval. |
+| AT-12 | Signed file URL expires | Access fails; new URL requires authorization. |
+| AT-13 | Export requester loses assignment | Download authorization fails. |
+| AT-14 | Archived event receives gift | Denied; audited reopening required. |
+| AT-15 | Account disabled during active session | Protected operations fail according to approved revocation contract. |
+| AT-16 | Report projection delayed | Freshness visible; authoritative reconciliation succeeds. |
+| AT-17 | Restore from backup | Recovery validated against approved RPO/RTO. |
+| AT-18 | Mobile collection with interrupted network | Clear failure/retry state; no duplicate gift on resubmission. |
+| AT-19 | Keyboard-only critical workflow | All required actions usable with clear focus and labels. |
+| AT-20 | Invalid file type, oversized upload | Rejected; no publicly accessible artifact. |
+| AT-21 | Sensitive fields in errors or analytics | Redacted; no secrets or private gift data exposed. |
+| AT-22 | Event switch during pending fetch | No previous event data rendered in new event context. |
+
+Use Jest, Supertest, Playwright, Postman, OWASP ZAP and k6 as proposed in the baseline. Test unit logic, integrations, contracts, end-to-end workflows, security, accessibility, performance and recovery. Maintain requirement-to-test traceability and actual results in the test register; this document does not assert passing results.
+
+## 12. Release sequencing and definition of done
+
+| Increment | Requirements | Gate |
+|---|---|---|
+| Foundation | Auth, users, roles, security, audit and monitoring foundations | Reviewed design, isolation tests, CI baseline |
+| Core | Events, details, guests/groups, gifts, cash/physical, sessions, verification, history | Gift workflow, concurrency and exact totals pass |
+| Extended | Dashboard, invitations, RSVP, reporting/export, notifications, files, settings | Integrated workflows, authorized exports and reconciliation pass |
+| Readiness | Complete monitoring, hardening, accessibility, backups and deployment | UAT, recovery and security approval |
+
+Each requirement is done only when implementation, validation, authorization, automated tests, documentation and review are complete. All critical tests must pass, critical security defects must be closed, and stakeholders must approve UAT before release. No fixed schedule or cost has been approved.
+
+## 13. Dependencies, risks and open decisions
+
+### 13.1 Risks and dependencies
+
+| Risk | Mitigation |
+| --- | --- |
+| Microservice operational complexity | Standardize service templates, local orchestration, health checks and deployment automation. |
+| Duplicate or inconsistent gift records | Idempotency, atomic writes, outbox events, reconciliation and correction history. |
+| Poor wedding venue connectivity | Test connectivity before events; provide clear retry states and an approved manual contingency. Offline synchronization remains future scope. |
+| Unauthorized disclosure | Event isolation, least privilege, private storage and redacted telemetry. |
+| External service outage | Timeouts, bounded retries, failure monitoring and documented fallback procedures. |
+| Scope expansion | Maintain a prioritized backlog and formal change approval. |
+| AI-generated code defects | Human review, dependency checks, automated tests and secret scanning. |
+| Hosting cost or capacity limits | Estimate usage, review provider limits and set budget alerts before launch. |
+
+Dependencies include hosting accounts, domain ownership, verified email sending domain, storage IAM configuration, database provisioning and access to representative test data. Provider compatibility, limits and pricing must be validated during architecture and deployment planning.
+
+---
+
+### 13.2 Operational readiness
+
+- Separate development, staging and production credentials and data. Do not use real guest or gift records in test environments without approved safeguards.
+- Define retention, archival, deletion and backup policies with stakeholders; preserve required financial audit history while minimizing personal information.
+- Redact names, contact information, gift amounts and tokens from analytics and diagnostic telemetry unless strictly necessary and authorized.
+- Establish alert ownership, incident severity, escalation and recovery runbooks.
+- Use CI checks for linting, type checking, tests, builds, dependency scanning and secret scanning.
+- Use backward-compatible database migrations where practical; document rollback or forward-recovery procedures before release.
+- Verify backups and recovery through restore exercises. Proposed initial objectives for approval: RPO 24 hours and RTO 4 hours; assess whether wedding-day operations require tighter objectives.
+- Provide a documented wedding-day manual contingency and reconciliation process for outages.
+
+---
+
+### 13.3 Open decisions
+
+No budget, team size, launch date or approved hosting subscription was supplied. These must not be represented as committed. Cost planning must include frontend and backend hosting, PostgreSQL, storage and egress, domain, email delivery, monitoring, backups, optional broker/cache, engineering, testing and maintenance.
+
+| Decision | Proposed position / approval required |
+| --- | --- |
+| Service deployment topology | Independent NestJS service deployments; confirm cost and operational capacity. |
+| Message broker | Select after reliability and workload analysis; do not use Redis as the financial source of truth. |
+| Authentication integration | Validate Auth.js and NestJS token lifecycle in a technical proof of concept. |
+| Guest self-service RSVP | Confirm whether scoped external links are permitted. |
+| Languages | Preserve configurable language settings; Khmer/English full localization remains a future enhancement unless approved earlier. |
+| Currency conversion | Excluded initially; report native currencies separately. |
+| Data retention and legal obligations | Confirm applicable requirements and stakeholder policy. |
+| Capacity and recovery targets | Approve measurable workload, availability, RPO and RTO before production. |
+| Staffing, budget and timeline | Estimate after PRD and architecture approval. |
+
+---
+
+
+### 13.4 Product decisions requiring approval
+
+- Required guest contact fields and CSV partial-success versus all-or-nothing policy.
+- Guest self-service RSVP versus staff-only responses; token expiration and revocation.
+- Collector self-verification exception, if any; who may reopen or cancel events.
+- Currency precision, maximum amounts, event timezone default, collection session closing/reopening policy.
+- Export retention, upload size/type limits, notification retry limits and audit retention.
+- Quantitative availability, concurrent users, peak gift submissions, dataset size and browser support targets.
+
+These are not silently assumed to be approved. The additional validation and concurrency rules in this PRD are proposed refinements. Provider compatibility and legal requirements have not been externally verified at this stage.
+
+## 14. Traceability and approval
+
+| Proposal scope | PRD coverage |
+|---|---|
+| 24 functional modules | FR-01 through FR-24 families; AC-M01 through AC-M24 |
+| Business integrity and state transitions | Section 5; BR-01 through BR-12 |
+| Workflows and UI | Sections 6–7 |
+| Architecture and technology | Sections 8 and 10 |
+| Security and quality | Sections 4, 9 and 11 |
+| Delivery, risks, readiness | Sections 12–13 |
+
+| Approver | Status |
+|---|---|
+| Product owner | Dim Sareach — Baseline scope approved (`WG-S0-01`, 2026-12-10); G0 pending |
+| Technical lead | Dim Sareach — Baseline scope approved (`WG-S0-01`, 2026-12-10); S0 spikes pending |
+| Security/QA reviewer | Dim Sareach — Baseline scope approved (`WG-S0-01`, 2026-12-10); independent review flagged for G5/G6 |
+
+`Docs/Design.md`, `Docs/Plan.md`, `Docs/Task.md`, `Docs/WG-S0-01-readiness.md`, and root `AGENT.md` are prepared and synchronized for Sprint 0 execution. Changes to this PRD must be versioned and reviewed for scope, security, financial integrity and test impact.
+
+For module-specific implementation sprints use Plan §7. WG-S11-01 executes integrated acceptance.
+
+## 4. API contract coverage
+
+Each row is a contract verification subcheck. Implement in the owning service; gateway and frontend must use the documented contract. Record OpenAPI diff, contract tests and permission-negative cases. P = `/api/v1`; E = `/api/v1/events/{eventId}`. Endpoint names are proposed.
+
+- [ ] Auth — P/auth — POST login, logout, refresh, register (if enabled), verify-email, forgot-password, reset-password — public credential flows / session owner
+- [ ] Auth — P/auth/sessions — GET; DELETE /{sessionId} — session owner or authorized revocation
+- [ ] Users — P/users — GET, POST; GET/PATCH /{userId}; POST /{userId}/activate or deactivate — users.manage
+- [ ] Users — P/me — GET, PATCH; GET/PATCH /preferences — self
+- [ ] Roles — P/roles — GET, POST; GET/PATCH /{roleId}; PUT /{roleId}/permissions — roles.manage, delegation limits
+- [ ] Roles — P/permissions — GET — roles.read
+- [ ] Events — P/events — GET, POST — events.list/create
+- [ ] Events — E — GET, PATCH; POST /transitions — events.read/update/transition
+- [ ] Events — E/settings — GET, PATCH — settings.event.manage
+- [ ] Assignments — E/assignments — GET, POST; PATCH/DELETE /{assignmentId} — staff.manage
+- [ ] Guests — E/guests — GET, POST; GET/PATCH /{guestId}; POST /{guestId}/archive — guests.read/write/archive
+- [ ] Guests — E/guests/{guestId}/gifts — GET — guests.read + gifts.read
+- [ ] Guests — E/guest-categories — GET, POST; PATCH/DELETE /{id} — groups.manage
+- [ ] Guests — E/guest-groups — GET, POST; PATCH/DELETE /{id}; PUT/DELETE /{id}/members/{guestId} — groups.manage
+- [ ] Guests — E/guest-imports — POST; GET /{jobId}; GET /{jobId}/errors — guests.import
+- [ ] Invitations — E/invitations — GET, POST; GET/PATCH /{id}; POST /{id}/send, resend, cancel, rotate-reference — invitations.manage
+- [ ] RSVP — E/invitations/{id}/rsvp — GET, PUT; GET /history — rsvp.read/write
+- [ ] RSVP — P/rsvp/resolve, P/rsvp/respond — POST (conditional) — scoped revocable token only
+- [ ] Gifts — E/gifts — GET, POST; GET /{giftId}; GET /{giftId}/history — gifts.read/submit/history
+- [ ] Gifts — E/gifts/{giftId}/resubmit — POST — gifts.submit; version and state
+- [ ] Verification — E/gifts/{giftId}/decisions — POST — gifts.verify; no self-review by default
+- [ ] Correction — E/gifts/{giftId}/corrections — GET, POST; POST /{correctionId}/decision — gifts.correct.request/approve
+- [ ] Categories — E/gift-categories — GET, POST; PATCH /{id} — gifts.categories.manage
+- [ ] Collection — E/collection-sessions — GET, POST; GET /{id}; POST /{id}/open, close, reopen — collection.manage
+- [ ] Collection — E/collection-sessions/{id}/assignments — GET, POST; DELETE /{assignmentId} — collection.assign
+- [ ] Verification — E/review-queue — GET — gifts.verify
+- [ ] Reporting — E/dashboard — GET — dashboard.read with field-level permissions
+- [ ] Reporting — E/reports/summary — GET — reports.read
+- [ ] Reporting — E/reports/exports — POST; GET /{jobId}; POST /{jobId}/download — reports.export + current access
+- [ ] Notifications — P/notifications — GET; POST /{id}/read; POST /read-all — self
+- [ ] Notifications — P/me/notification-preferences — GET, PATCH — self
+- [ ] Files — E/files — POST /upload-intents; POST /{id}/complete; POST /{id}/download; DELETE /{id} — resource-level file authorization
+- [ ] Audit — E/audit-logs — GET — audit.read.event
+- [ ] Audit — P/admin/audit-logs — GET — audit.read.platform; private data policy
+- [ ] Settings — P/admin/settings — GET, PATCH — settings.platform.manage
+- [ ] Operations — /health/live, /health/ready, /metrics — GET on each service — private monitoring identity
+
+## 5. Acceptance and non-functional test registers
+
+All rows are pending. Record actual result, environment, artifact, evidence and reviewer. Do not mark a conditional test passed merely because the feature is excluded.
+
+- [ ] AT-01 — Owner A requests event B gift by ID — Denied; no data leakage. — Result: Not run; evidence TBD.
+- [ ] AT-02 — Collector submits same request twice — Same gift ID; one record and one effective contribution. — Result: Not run; evidence TBD.
+- [ ] AT-03 — Same idempotency key, changed amount — Conflict; original unchanged. — Result: Not run; evidence TBD.
+- [ ] AT-04 — Two reviewers act concurrently — Only one valid transition succeeds. — Result: Not run; evidence TBD.
+- [ ] AT-05 — Collector tries own verification — Denied unless approved exception policy applies. — Result: Not run; evidence TBD.
+- [ ] AT-06 — Mixed KHR/USD, pending and physical gifts — Separate exact verified totals; no estimates included. — Result: Not run; evidence TBD.
+- [ ] AT-07 — Verified correction requested then approved — Old value until approval; new value counted once; history preserved. — Result: Not run; evidence TBD.
+- [ ] AT-08 — Notification provider unavailable — Gift stays committed; failure visible and retry scheduled per policy. — Result: Not run; evidence TBD.
+- [ ] AT-09 — Duplicate domain event delivered — Reporting and notification effects deduplicated. — Result: Not run; evidence TBD.
+- [ ] AT-10 — CSV contains invalid rows and formula text — Row errors identified; export safely escaped; approved import policy applied. — Result: Not run; evidence TBD.
+- [ ] AT-11 — Revoked RSVP reference used — Denied; no unrelated guest information disclosed. Conditional on external RSVP approval. — Result: Not run; evidence TBD.
+- [ ] AT-12 — Signed file URL expires — Access fails; new URL requires authorization. — Result: Not run; evidence TBD.
+- [ ] AT-13 — Export requester loses assignment — Download authorization fails. — Result: Not run; evidence TBD.
+- [ ] AT-14 — Archived event receives gift — Denied; audited reopening required. — Result: Not run; evidence TBD.
+- [ ] AT-15 — Account disabled during active session — Protected operations fail according to approved revocation contract. — Result: Not run; evidence TBD.
+- [ ] AT-16 — Report projection delayed — Freshness visible; authoritative reconciliation succeeds. — Result: Not run; evidence TBD.
+- [ ] AT-17 — Restore from backup — Recovery validated against approved RPO/RTO. — Result: Not run; evidence TBD.
+- [ ] AT-18 — Mobile collection with interrupted network — Clear failure/retry state; no duplicate gift on resubmission. — Result: Not run; evidence TBD.
+- [ ] AT-19 — Keyboard-only critical workflow — All required actions usable with clear focus and labels. — Result: Not run; evidence TBD.
+- [ ] AT-20 — Invalid file type, oversized upload — Rejected; no publicly accessible artifact. — Result: Not run; evidence TBD.
+- [ ] AT-21 — Sensitive fields in errors or analytics — Redacted; no secrets or private gift data exposed. — Result: Not run; evidence TBD.
+- [ ] AT-22 — Event switch during pending fetch — No previous event data rendered in new event context. — Result: Not run; evidence TBD.
+- [ ] NFR-01 — Event isolation and least privilege — All cross-event and role escalation negative tests pass. — Result: Not run; evidence TBD.
+- [ ] NFR-02 — Exact monetary integrity — Decimal arithmetic and reconciliation test suite passes. — Result: Not run; evidence TBD.
+- [ ] NFR-03 — API latency — Proposed p95 <500 ms ordinary reads and <1 s gift submissions at agreed workload, excluding external network latency. — Result: Not run; evidence TBD.
+- [ ] NFR-04 — Availability and resilience — Health checks, bounded retries, timeouts, failure recovery and manual contingency exercised; availability target TBD. — Result: Not run; evidence TBD.
+- [ ] NFR-05 — Backup/recovery — Proposed RPO 24h, RTO 4h; restore exercise against approved targets; assess tighter wedding-day needs. — Result: Not run; evidence TBD.
+- [ ] NFR-06 — Accessibility — WCAG 2.2 AA target; keyboard, labels, contrast and screen-reader checks for critical flows. — Result: Not run; evidence TBD.
+- [ ] NFR-07 — Compatibility — Modern desktop browsers, tablets and phones; supported browser versions TBD. — Result: Not run; evidence TBD.
+- [ ] NFR-08 — Maintainability — Strict TypeScript, documented APIs, reviewed changes, independent migrations, automated tests. — Result: Not run; evidence TBD.
+- [ ] NFR-09 — Scalability — Independently deployable services, pagination, indexed queries, asynchronous heavy reports; capacity TBD. — Result: Not run; evidence TBD.
+- [ ] NFR-10 — Privacy — Private files, redacted logs, minimized data collection, approved retention and deletion policies. — Result: Not run; evidence TBD.
+- [ ] NFR-11 — Observability — Correlation IDs, health, error and critical workflow metrics; alert ownership approved. — Result: Not run; evidence TBD.
+- [ ] NFR-12 — Deployment safety — Separate environments, secret management, CI checks and rollback/forward recovery runbooks. — Result: Not run; evidence TBD.
+
+## 6. Business rule regression checklist
+
+- [ ] BR-01 — Every guest, invitation, collection session and gift must belong to an authorized wedding event. — Link positive and negative test evidence.
+- [ ] BR-02 — A guest may contribute multiple gifts; duplicate detection must not prohibit legitimate separate contributions. — Link positive and negative test evidence.
+- [ ] BR-03 — Cash amounts must be positive, use an allowed currency and comply with configured decimal precision. — Link positive and negative test evidence.
+- [ ] BR-04 — KHR and USD totals must be displayed separately. Currency conversion is excluded unless an approved exchange-rate policy is introduced. — Link positive and negative test evidence.
+- [ ] BR-05 — Physical gift estimates must not be included in cash totals. Unknown estimated values remain unknown, not zero. — Link positive and negative test evidence.
+- [ ] BR-06 — New gift submissions enter Pending status. Only authorized reviewers may verify, reject or request correction. — Link positive and negative test evidence.
+- [ ] BR-07 — A verified gift must retain its original record and revision history. An approved correction changes the effective reported value exactly once. — Link positive and negative test evidence.
+- [ ] BR-08 — A retried submission with the same event-scoped idempotency key and payload must return the original result; a conflicting payload must be rejected. — Link positive and negative test evidence.
+- [ ] BR-09 — Archived events are read-only by default; reopening requires an authorized, audited action. — Link positive and negative test evidence.
+- [ ] BR-10 — Invitation references must be unguessable, revocable and limited to the intended invitation. — Link positive and negative test evidence.
+- [ ] BR-11 — Reports must identify event, filters, generation time, currency and verification status. — Link positive and negative test evidence.
+- [ ] BR-12 — Exports and attachments must enforce the same event-level access rules as the source records. — Link positive and negative test evidence.
+
+## 7. Gate approvals
+
+| Gate | Required evidence | Approval role |
+|---|---|---|
+| G0 | Baselines reviewed, risk spikes, critical decisions and backlog | Product owner + technical lead |
+| G1 | Reproducible environment, CI, identity and authorization tests | Technical lead + security reviewer |
+| G2 | Multi-event and guest workflows, isolation and import tests | Product + QA |
+| G3 | Cash/physical, verification, corrections and exact reconciliation | Product + technical + QA |
+| G4 | All required modules integrated; reports, exports, notifications, files and settings tested | Product + QA |
+| G5 | Integrated test register, security review, performance, accessibility and recovery evidence | QA + security + operations |
+| G6 | UAT signoff, production backup, migration/rollback plan, smoke tests and support ownership | Product + technical + operations + security |
+| G7 | Incident review, maintenance backlog, monitoring and periodic recovery checks | Operations + product |
+
+Story-level done: approved acceptance criteria met; reviewed code merged through required checks; server-side validation and authorization implemented; service data ownership respected; relevant automated tests pass with recorded output; docs and migration notes updated; accessibility and error states reviewed; no unresolved critical defects; task links to evidence. Release-level done: all required initial scope accepted, conditional behavior explicitly decided, critical security and financial tests pass, approved NFRs met or formally resolved without bypassing critical requirements, tested recovery and incident procedures, production smoke checks and stakeholder signoff. No gate is currently passed merely by writing this plan.
+
+- [x] G0: Approved 2026-12-10 by Dim Sareach (`WG-S0-01`–`WG-S0-08`, `WG-S0-01-readiness.md`, `WG-S0-06-provider-compatibility.md`, `ADR-001`, `ADR-002`, `ADR-003`, §9.1).
+- [ ] G1: approval and evidence reference TBD.
+- [ ] G2: approval and evidence reference TBD.
+- [ ] G3: approval and evidence reference TBD.
+- [ ] G4: approval and evidence reference TBD.
+- [ ] G5: approval and evidence reference TBD.
+- [ ] G6: approval and evidence reference TBD.
+- [ ] G7: approval and evidence reference TBD.
+
+## 8. Production checklist
+- [ ] Approve UAT, security review, release scope and measurable operational targets.
+- [ ] Confirm domain, TLS, provider plans, service ingress and least-privilege credentials.
+- [ ] Verify production backups and recent restore drill against approved objectives.
+- [ ] Confirm migrations, compatible contracts, artifact versions and rollback/forward-recovery steps.
+- [ ] Verify monitored health endpoints, alerts, on-call ownership and redacted telemetry.
+- [ ] Test login, owner event access, guest lookup, gift submission, verification and authorized report using controlled smoke data.
+- [ ] Reconcile native currency totals and confirm no duplicate or pending amounts enter verified totals.
+- [ ] Confirm invitation/email delivery and private file access where enabled.
+- [ ] Confirm manual contingency supplies and trained collection/review staff.
+- [ ] Record deployment evidence, release notes, known limitations and approval.
+
+## 9. Decision and blocker register
+
+Under `WG-S0-02` (2026-12-10), Dim Sareach is assigned across Product Owner, Technical Lead, QA & Security Reviewer, and Operations Owner at **20 hours/week** (solo developer, **no budget committed yet**). No launch date or hosting spend is committed. Separate one-time setup, monthly operating expenses and labor after `WG-S0-06`; verify actual provider quotations before purchase and establish cost alerts and ownership.
+
+### 9.1 Approved baseline decisions (2026-12-10 — Dim Sareach)
+
+| ID | Decision summary | Owner & affected tasks | Approved terms / G0 status |
+|---|---|---|---|
+| D01 | Approved Revision 3 of `WG-S0-01-readiness.md` (24-module map & routing); keep `AGENT.md` at repository root and synchronize baseline path/status references. | Dim Sareach · `WG-S0-01`, `WG-S0-02` | Complete. |
+| D02 | Aligned all S0–S13 tracker headings, gates, and traceability with `Plan.md` §5 (`POST` alone carries `G7`). | Dim Sareach · `WG-S0-01`, `WG-S0-08` | Complete. |
+| D03 | Platform-level analytics exclude private event data; scoped aggregates & cache keys tested by role. **Account registration:** admin/invite-only (no open public signup). | Dim Sareach · `WG-S2-02`, `WG-S2-05`, `WG-S8-05` | Approved (`WG-S0-07` / `G0`). |
+| D04 | Opaque Auth.js `HttpOnly` BFF cookie + server-only token store (`ADR-002`); NestJS EdDSA JWKS; **10m access / 7d refresh TTLs**; serialized refresh + reuse family revocation; **0s** sensitive-action revocation. | Dim Sareach · `WG-S0-03`, `WG-S2-03` | Approved (`G0`). |
+| D05 | One PostgreSQL 16+ cluster per environment with separate logical DBs per persistent service, split `NOCREATEDB` migrator vs DML-only runtime roles, and explicit `connection_limit` (`ADR-001`). | Dim Sareach · `WG-S0-04`, `WG-S0-06` | Approved (`G0`). |
+| D06 | **RabbitMQ (AMQP 0-9-1)** durable topic broker (dot-delimited keys `gift.#`, DLX/DLQ) paired with PostgreSQL `OutboxEvent` / `InboxEvent` and version guards (`ADR-003`). | Dim Sareach · `WG-S0-05`, `WG-S7-05` | Approved (`G0`). |
+| D07 | Retain active authorized collection session & assignment for S5 submission; close/drain/reconcile protocol with Gift write gate; default timezone **`Asia/Phnom_Penh`**; owner or delegated event admin reopen/cancel with audit reason. | Dim Sareach · `WG-S0-07`, `WG-S3-01`, `WG-S5-04`, `WG-S6-01` | Approved (`WG-S0-07` / `G0`). |
+| D08 | Gift-owned atomic writes, exact decimal strings, one effective revision, prior value preserved until commit; **KHR 0 decimals (max `400,000,000 KHR`)**, **USD 2 decimals (max `100,000.00 USD`)**, **self-review denied**. | Dim Sareach · `WG-S0-07`, `WG-S5-02`, `WG-S6-04`, `WG-S7-02` | Approved (`WG-S0-07` / `G0`). |
+| D09 | Event-scoped category linkage on `Gift` / `GiftRevision` and snapshot reporting dimensions at report generation. | Dim Sareach · `WG-S5-01`, `WG-S5-05`, `WG-S8-02` | Approved (`G0`). |
+| D10 | Early file/mail adapter contracts + synthetic fixtures (`S2`/`S4`/`S8`, real providers by `G4`); guest `name` required with optional `phone`/`email`; CSV import **partial-success** (import valid rows, report invalid rows). | Dim Sareach · `WG-S0-07`, `WG-S2-02`, `WG-S4-04`, `WG-S8-03`, `WG-S10-03` | Approved (`WG-S0-07` / `G0`). |
+| D11 | Retain **staff-only RSVP**; defer external guest self-service RSVP (`AT-11` deferred unless enabled later with scoped revocable tokens). | Dim Sareach · `WG-S0-07`, `WG-S9-03`, `WG-S9-05` | Approved (`WG-S0-07` / `G0`). |
+| D12 | Fresh application authorization on each sensitive export download; **`7-day` export artifact expiry**; **`10 MB` max uploads (`JPEG`, `PNG`, `WEBP`, `PDF`)**; **`90-day`** notification logs; **`7-year`** financial/audit retention; max **`5`** email retries. | Dim Sareach · `WG-S0-07`, `WG-S8-03`, `WG-S10-01`, `WG-S10-02` | Approved (`WG-S0-07` / `G0`). |
+| D13 | Provisional `G0` baseline (`WG-S0-06`): `<= 5,000` guests & `<= 20` concurrent staff/event; **`RPO 24h / RTO 4h`**; **`<= $105/mo`** provisional prod budget cap (no purchase yet); Resend Free `100/day` batching initially; Chrome/Safari/Edge/iOS+Android latest 2 versions. | Dim Sareach · `WG-S0-06`, `WG-S0-07`, `WG-S12-01` | Approved (`WG-S0-07` / `G0`). |
+| D14 | Pre-deployment go/no-go release authorization (`WG-S13-04`) separated from post-deployment reconciliation and final `G6` acceptance (`WG-S13-07`). | Dim Sareach · `WG-S13-03`, `WG-S13-04`, `WG-S13-07` | Approved (`G0`). |
+| D15 | Derive displayed acceptance labels (`Accepted`, `Declined`, `Maybe`, pending) from latest RSVP while persisting delivery attempts independently. | Dim Sareach · `WG-S9-01`, `WG-S9-02` | Approved (`G0`). |
+| D16 | Track expected attendance (RSVP intent) and actual attendance (staff input/reconciliation) as separate fields/measures. | Dim Sareach · `WG-S4-01`, `WG-S8-02`, `WG-S9-02` | Approved (`G0`). |
+
+### 9.2 Residual risks and non-G0 items
+
+| ID / Item | Detail | Required before | Owner & affected tasks | Current status / mitigation |
+|---|---|---|---|---|
+| Governance note (`Plan.md` §3) | Single-person combined role coverage (`WG-S0-02`) lacks an independent second reviewer. | `G5` / `G6` | Dim Sareach · `WG-S0-02`, `WG-S11`, `WG-S13` | **Risk tracked** — seek independent financial/security review where practical before production gates. |
+| Staging/prod procurement & load validation | Provisional `D13` budget (`<= $105/mo`) and `RPO 24h / RTO 4h` targets require real staging k6 & restore verification before launch (no spend committed yet). | `G5` (`S12`) | Dim Sareach · `WG-S12-01` | **Tracked** — validate under `S12` before any production spend. |
+| Local toolchain notes | `git 2.56.1`, `node v26.15.0`, `pnpm 12.28.0`, and Docker Engine `29.10.1` verified; PowerShell execution policy blocks `pnpm.ps1` (use `pnpm.cmd` and `allowBuilds` in `pnpm-workspace.yaml`); `.git` initialized in `WG-S1-01`. | `WG-S1-01` | Dim Sareach · `WG-S1-01` | **Ready** for Sprint 1 initialization. |
+
+Full Khmer/English localization remains future scope unless approved as a change; configurable language preferences stay in initial scope. Never interpret a draft recommendation as authorization to incur costs or deploy.
+
+For each blocker record ID, affected task, owner, date raised, decision needed, mitigation and resolution evidence. Do not provision paid infrastructure or approve production launch from this document alone.
+
+## 10. GitHub issue template and agent handoff
+
+```markdown
+## Task ID / title
+## Sprint / priority / owner
+## Requirement and design references
+## Dependencies and decision IDs
+## Scope and exclusions
+## Implementation checklist
+## Acceptance criteria
+## Security / data ownership / migration impact
+## Tests and actual results
+## PR / commit / artifact links
+## Reviewer / status / blockers
+```
+
+Before coding, read the five documents under Docs and the [root engineering guide](../AGENT.md). Inspect repository state, select a Ready task, confirm dependencies and decisions, make a bounded change, run relevant tests, report actual results, request review and update task status. Preserve service ownership, authorization, immutable financial history and CI gates.
+
+## 11. Status and approval
+
+All Sprint 0 tasks (`WG-S0-01` through `WG-S0-08`), **Gate `G0`**, **`WG-S1-01`**, and **`WG-S1-02`** are **Done** (`2026-12-10`). Remaining Sprint 1+ tasks (`WG-S1-03` onward) and gates `G1`–`G7` remain unchecked.
+
+The [root engineering guide](../AGENT.md) is active at repository root (`D01`). Dim Sareach's review of `WG-S1-03` is pending. The earliest independent Ready task is `WG-S1-05`; `WG-S1-08` is also Ready. Acceptance of `WG-S1-03` satisfies the remaining dependency for `WG-S1-04`.

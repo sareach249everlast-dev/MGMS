@@ -1,0 +1,638 @@
+# Wedding Gift Management System (WGMS)
+## Complete System Architecture & Technical Design
+
+**Version:** 1.0 | **Status:** Gate G0 approved (2026-12-10 — Dim Sareach; ADR-001, ADR-002, ADR-003)  
+**Repository:** `Docs/Design.md`  
+**Baselines:** `Docs/PROJECT_PROPOSAL.md` v1.0 and `Docs/PRD.md` v1.0  
+**Architecture:** Independently deployable microservices | **Methodology:** Agile SDLC
+
+## 1. Purpose and design constraints
+
+This document translates the 24 PRD modules into a technical implementation blueprint. It defines logical schemas, API contracts, state machines, service boundaries, interface specifications, deployment and test design. It does not represent implemented software or an approved production configuration. Concrete identifiers, endpoint names and schema shapes below are proposed design choices. Provider compatibility, exact dependency versions, capacity, legal obligations and costs require validation before deployment. No original module is removed. Offline synchronization, payment processing, currency conversion and public marketing pages are excluded. Guest self-service RSVP is conditional on approval.
+
+## 2. Architecture overview
+
+```mermaid
+flowchart TD
+  Browser --> Web[Next.js / Auth.js BFF]
+  Web --> Gateway[API Gateway]
+  Gateway --> Auth[Authentication]
+  Gateway --> Users[User and Authorization]
+  Gateway --> Events[Wedding Event]
+  Gateway --> Guests[Guest Management]
+  Gateway --> Invitations[Invitation and RSVP]
+  Gateway --> Gifts[Gift Management]
+  Gateway --> Collection[Collection and Verification]
+  Gateway --> Reports[Reporting]
+  Gateway --> Notify[Notification]
+  Gateway --> Files[File Management]
+  Gateway --> Audit[Audit Log]
+  Collection --> Gifts
+  Gifts --> Bus[Durable event transport]
+  Bus --> Reports
+  Bus --> Notify
+  Bus --> Audit
+  Files --> GCS[Private Google Cloud Storage]
+  Notify --> Resend[Resend]
+```
+
+The browser communicates with a same-origin Next.js backend-for-frontend (BFF). The API Gateway is the backend ingress; domain services are private. Each service has an independent build, runtime, health checks, configuration and persistence where required. PostgreSQL may initially be one managed cluster with separate logical databases and credentials, subject to capacity and recovery review. No cross-service foreign keys, database joins or writes. Shared packages contain contracts and utilities, not shared business persistence. The gateway must not become a second business logic layer.
+
+### 2.1 Technology decisions
+
+| Layer | Selected baseline |
+|---|---|
+| Frontend | Next.js, TypeScript, Tailwind CSS, shadcn/ui, React Hook Form, Zod |
+| Data UI | TanStack Query, TanStack Table, Recharts, Lucide |
+| Backend | NestJS, TypeScript, REST, OpenAPI, Prisma |
+| Persistence | PostgreSQL, exact decimal money |
+| Identity | Auth.js browser sessions, backend-issued JWT, Argon2id |
+| Async | Transactional outbox; durable broker to be selected; Redis/BullMQ optional for jobs |
+| Infrastructure | Vercel, Railway, Cloudflare, Google Cloud Storage, Resend |
+| Observability | Sentry, privacy-configured Umami, structured logs |
+| Development | Google Antigravity, GitHub, pnpm, Docker, Agile SDLC |
+
+Pin versions after compatibility spikes. Do not assume provider features are available on an unselected plan. Define a lockfile and reproducible builds.
+
+## 3. Service boundaries and ownership
+
+| Service | Authoritative responsibility | Dependencies |
+|---|---|---|
+| Gateway | Routing, request limits, correlation IDs | All domain APIs |
+| Authentication | Credentials, verification/reset tokens, API token issuance, sessions | User authorization |
+| User and Authorization | Profiles, roles, permissions, event assignments, platform settings | Event identity |
+| Wedding Event | Event details, lifecycle, event settings | User authorization |
+| Guest Management | Guest, categories, groups, imports | Event, authorization |
+| Invitation and RSVP | Invitation, delivery state, RSVP history | Guest, event, notification |
+| Gift Management | Gift, revisions, authoritative verification, effective approved amount | Guest, event, authorization, collection |
+| Collection and Verification | Sessions, collector assignments, workflow requests | Gift, event, authorization |
+| Reporting | Read projections, report snapshots, export jobs | Domain events, file service |
+| Notification | Preferences, in-app messages, email delivery | Domain events, Resend |
+| File Management | Private object metadata, upload/download authorization | Owning service, GCS |
+| Audit Log | Append-oriented activity records, authorized audit query | Domain events |
+
+Use synchronous calls only for immediately required authoritative decisions; use events for projections and side effects. Avoid circular synchronous calls: collection passes session reference to Gift, Gift validates via a read-only collection endpoint that never calls Gift. Owner assignment provisioning must complete before exposing an event for use; failed provisioning is retried and reconciled. Ownership and assignment references are validated through authoritative APIs. Super administrators have no default access to private gift records.
+
+## 4. Repository and deployment units
+
+```text
+wedding-gift-management/
+  apps/
+    web/
+    gateway/
+    auth-service/
+    user-service/
+    event-service/
+    guest-service/
+    invitation-service/
+    gift-service/
+    collection-service/
+    reporting-service/
+    notification-service/
+    file-service/
+    audit-service/
+  packages/
+    contracts/
+    api-client/
+    validation/
+    ui/
+    observability/
+    eslint-config/
+    typescript-config/
+  infrastructure/
+    docker/
+    deployment/
+    monitoring/
+  Docs/
+    PROJECT_PROPOSAL.md
+    PRD.md
+    Design.md
+    Plan.md
+    Task.md
+    WG-S0-01-readiness.md
+    architecture/
+  .github/workflows/
+  AGENT.md
+  .env.example
+  pnpm-workspace.yaml
+  package.json
+  README.md
+```
+
+Every backend unit contains `src/main.ts`, application module, domain/application/infrastructure layers, controllers, guards, service-specific Prisma schema and migrations (where persistent), unit and integration tests, Dockerfile and environment validation. Frontend contains `src/app`, `features`, `components`, `lib`, `hooks`, `services`, and server-only identity helpers. Workspace commands should support lint, typecheck, test, build, local startup and service-specific migration. CI builds impacted packages plus dependents. No secrets in repository or client bundles.
+
+## 5. Data design conventions
+
+Use UUID identifiers, UTC timestamps with explicit event IANA timezone, immutable creation metadata and version integers for mutable aggregates. Event-scoped rows carry `eventId`; composite unique constraints and local composite foreign keys prevent cross-event references within one database. External identifiers are references, not database foreign keys. Archive records rather than silently deleting financial history. All status changes use explicit commands. Default timestamps generated server-side. Store monetary values as PostgreSQL `numeric(20,4)` / Prisma Decimal (proposed storage envelope), validate allowed currency scale and maximum before persistence, serialize as strings. KHR integer and USD two-decimal entry are proposed defaults pending approval. Null estimate means unknown. Never use JavaScript Number for financial arithmetic.
+
+Tables below are logical Prisma model specifications, not migration-ready schemas. `id` UUID primary key and `createdAt` timestamp are implicit unless otherwise stated. UQ = unique, IDX = index, FK = local foreign key. Implement full relations, constraints, migration SQL and generated types in each service; no arbitrary table count.
+
+### 5.1 Authentication database
+
+| Model | Fields (in addition to common fields) | Constraints / indexes |
+|---|---|---|
+| Credential | userId UQ, passwordHash, verifiedAt, disabledAt, version | userId UQ; never expose hash |
+| Session | userId, refreshTokenHash, familyId, expiresAt, revokedAt, rotatedFromId | IDX userId, familyId; rotate atomically |
+| ActionToken | userId, purpose, tokenHash UQ, expiresAt, consumedAt | single-use verification/reset |
+| LoginAttempt | subjectHash, outcome, occurredAt | retention and rate-limit policy |
+
+### 5.2 User and Authorization database
+
+| Model | Fields (in addition to common fields) | Constraints / indexes |
+|---|---|---|
+| User | emailNormalized UQ, displayName, status, authzVersion | unique email; account lifecycle |
+| Role | scope, name, description | UQ scope/name |
+| Permission | code UQ, description | stable permission codes |
+| RolePermission | roleId, permissionId | UQ pair; local FK |
+| PlatformRole | userId, roleId | UQ pair; local FK |
+| EventAssignment | eventId, userId, roleId, status, version | UQ event/user/role; IDX user/status |
+| UserPreference | userId UQ, locale, theme, timezone | local FK |
+| PlatformSetting | key UQ, valueJson, version | validated configuration; no secrets |
+
+### 5.3 Wedding Event database
+
+| Model | Fields (in addition to common fields) | Constraints / indexes |
+|---|---|---|
+| WeddingEvent | ownerId, title, coupleNames, startsAt, timezone, venue, location, contact, description, coverFileId, status, version | IDX owner/status, startsAt |
+| EventSetting | eventId UQ, allowedCurrencies, precisionPolicy, configJson, version | local FK; audited updates |
+| EventStatusHistory | eventId, actorId, fromStatus, toStatus, reason | IDX event/createdAt |
+
+### 5.4 Guest Management database
+
+| Model | Fields (in addition to common fields) | Constraints / indexes |
+|---|---|---|
+| Guest | eventId, name, normalizedName, phone, email, address, relationship, categoryId, companionCount, expectedAttendanceStatus, actualAttendanceCount, actualAttendanceStatus, notes, archivedAt, version | IDX event/normalizedName; no unique name constraint; **D16 (2026-12-10):** separate expected (RSVP intent) vs actual attendance |
+| GuestCategory | eventId, name, archivedAt | UQ event/name |
+| GuestGroup | eventId, name, description | UQ event/name |
+| GuestGroupMember | eventId, groupId, guestId | UQ event/group/guest; composite FK |
+| GuestImport | eventId, fileId, actorId, status, rowCounts, policy | IDX event/createdAt |
+| GuestImportRow | importId, rowNumber, outcome, errorCode, guestId | UQ import/rowNumber |
+
+### 5.5 Invitation and RSVP database
+
+| Model | Fields (in addition to common fields) | Constraints / indexes |
+|---|---|---|
+| Invitation | eventId, guestId, referenceHash UQ, deliverySummaryStatus, expiresAt, revokedAt, version | IDX event/guest; no raw token in logs; **D15 (2026-12-10):** displayed acceptance derived from RSVP |
+| InvitationDelivery | eventId, invitationId, channel, providerMessageId, status, attempt | IDX invitation/createdAt |
+| RSVP | eventId, invitationId UQ, response, companionCount, notes, version | local FK; nonnegative count; **D11 (2026-12-10):** staff-only initially |
+| RSVPHistory | eventId, invitationId, actorType, response, companionCount | IDX invitation/createdAt |
+
+### 5.6 Gift Management database
+
+| Model | Fields (in addition to common fields) | Constraints / indexes |
+|---|---|---|
+| Gift | eventId, guestId, reference, type, categoryId, collectorId, sessionId, collectedAt, status, effectiveRevisionId, version | UQ event/reference; IDX event/status/collectedAt, event/guest; **D09 (2026-12-10):** event-scoped category linkage |
+| GiftRevision | eventId, giftId, revisionNo, categoryId, description, amount, currency, estimateAmount, estimateCurrency, notes, authorId | UQ gift/revisionNo; immutable after submit |
+| GiftDecision | eventId, giftId, revisionId, reviewerId, decision, reason, decidedAt | append history; IDX gift/decidedAt |
+| GiftCorrection | eventId, giftId, proposedRevisionId, baseVersion, requestedBy, reason, status | at most one open correction per gift via partial unique index |
+| GiftCategory | eventId, name, type | UQ event/type/name |
+| GiftAttachment | eventId, giftId, fileId | UQ gift/file |
+| IdempotencyRecord | eventId, operation, key, actorId, payloadHash, resultRef, expiresAt | UQ event/operation/key; transaction with mutation |
+
+### 5.7 Collection and Verification database
+
+| Model | Fields (in addition to common fields) | Constraints / indexes |
+|---|---|---|
+| CollectionSession | eventId, name, openedAt, closedAt, status, version | IDX event/status |
+| CollectorAssignment | eventId, sessionId, userId, status | UQ session/user; local FK |
+| ReviewRequest | eventId, giftId, targetVersion, requestedBy, status, commandId UQ | IDX event/status; orchestration only, not authoritative decision |
+
+### 5.8 Reporting database
+
+| Model | Fields (in addition to common fields) | Constraints / indexes |
+|---|---|---|
+| GiftProjection | giftId UQ, eventId, aggregateVersion, status, categoryId, categoryNameSnapshot, effectiveAmount, currency, estimateAmount, estimateCurrency, guestId, collectedAt, collectorId | IDX event/status/currency; upsert only newer version; **D09:** snapshot dimensions at generation |
+| GuestProjection | guestId UQ, eventId, categoryId, attendanceStatus, aggregateVersion | IDX event/category |
+| ProjectionCheckpoint | consumer, partition, position, updatedAt | UQ consumer/partition |
+| ReportJob | eventId, requestedBy, filtersJson, status, snapshotAt, fileId, errorCode | IDX event/createdAt |
+| ReportSnapshot | jobId UQ, totalsJson, sourceWatermark, generatedAt | immutable snapshot; totals as strings |
+
+### 5.9 Notification database
+
+| Model | Fields (in addition to common fields) | Constraints / indexes |
+|---|---|---|
+| Notification | userId, eventId optional, template, safePayload, readAt, dedupeKey UQ | IDX user/readAt |
+| NotificationPreference | userId, channel, kind, enabled | UQ user/channel/kind |
+| DeliveryAttempt | notificationId, attemptNo, providerId, status, nextAttemptAt | UQ notification/attemptNo |
+
+### 5.10 File Management database
+
+| Model | Fields (in addition to common fields) | Constraints / indexes |
+|---|---|---|
+| FileObject | eventId, ownerType, ownerId, uploaderId, objectKey UQ, mimeType, sizeBytes, checksum, status, expiresAt | IDX event/ownerType/ownerId; private object |
+| UploadIntent | fileId UQ, expiresAt, completedAt | single-use completion; verify object metadata |
+
+### 5.11 Audit Log database
+
+| Model | Fields (in addition to common fields) | Constraints / indexes |
+|---|---|---|
+| AuditEntry | eventId optional, actorId, action, resourceType, resourceId, safeChangeJson, correlationId, sourceEventId UQ, occurredAt | IDX event/occurredAt, actorId/occurredAt; append-only application role |
+
+### 5.12 Reliable messaging tables
+
+Each transactional producer owns an OutboxEvent table (eventId UUID unique, aggregateId, aggregateVersion, eventType, schemaVersion, payloadJson, occurredAt, publishedAt, attemptCount, nextAttemptAt, leaseUntil). Each durable consumer owns an InboxEvent table with unique consumer/eventId and processedAt. Process inbox insertion and projection mutation in one transaction. Gateway has no business database.
+
+### 5.13 Gift entity relationships
+
+```mermaid
+erDiagram
+  GIFT ||--|{ GIFT_REVISION : contains
+  GIFT ||--o{ GIFT_DECISION : receives
+  GIFT_REVISION ||--o{ GIFT_DECISION : reviewed
+  GIFT ||--o{ GIFT_CORRECTION : requests
+  GIFT ||--o{ GIFT_ATTACHMENT : includes
+  GIFT ||--o| GIFT_REVISION : effective_revision
+```
+
+The effective revision must belong to the same gift; enforce using a composite FK or equivalent migration constraint. Ensure the approved pointer is consistent with decision history in the same transaction. Gift type-specific checks enforce cash amount/currency, physical estimate pair, and mutually exclusive cash/estimate fields. No update or delete privileges on immutable revisions for ordinary business operations. Redaction/retention is separately controlled and audited.
+
+### 5.14 Illustrative Prisma excerpt
+
+```prisma
+model Gift {
+  id                  String   @id @default(uuid()) @db.Uuid
+  eventId             String   @db.Uuid
+  guestId             String   @db.Uuid
+  reference           String
+  status              GiftStatus @default(PENDING)
+  version             Int      @default(1)
+  effectiveRevisionId String? @db.Uuid
+  createdAt           DateTime @default(now()) @db.Timestamptz(3)
+  revisions           GiftRevision[]
+  @@unique([eventId, reference])
+  @@unique([eventId, id])
+  @@index([eventId, status])
+}
+model GiftRevision {
+  id          String @id @default(uuid()) @db.Uuid
+  eventId     String @db.Uuid
+  giftId      String @db.Uuid
+  revisionNo  Int
+  amount      Decimal? @db.Decimal(20, 4)
+  currency    String? @db.Char(3)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  gift        Gift @relation(fields: [eventId, giftId], references: [eventId, id])
+  @@unique([giftId, revisionNo])
+  @@unique([giftId, id])
+}
+enum GiftStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  REQUIRES_CORRECTION
+}
+```
+
+This excerpt demonstrates event isolation and exact decimal storage only. Complete fields, type checks, approved pointer FK, audit/decision models and SQL constraints must be added before migration. Validate with pinned Prisma version and integration tests. Do not treat the excerpt as the complete schema.
+
+## 6. API design standards
+
+Public backend prefix `/api/v1`. Browser calls same-origin BFF; BFF forwards authenticated requests to gateway. JSON uses camelCase, ISO 8601 UTC timestamps, UUIDs and decimal strings. REST lists use cursor pagination with stable `(createdAt,id)` ordering; default 25, max 100 proposed. Allowlist filter/sort keys; event ID always comes from authorized route context, not an untrusted body. `201` create, `200` reads/commands, `202` async jobs, `204` no-content, `400` malformed input, `401` unauthenticated, `403` forbidden, `404` missing or concealed resource, `409` conflict, `422` semantic validation, `429` rate limit, `503` transient dependency failure. Consistent concealment policy for cross-event object lookups. No stack traces.
+
+```json
+{"data":[],"meta":{"nextCursor":null,"hasMore":false},"correlationId":"request-id"}
+```
+
+```json
+{"error":{"code":"VERSION_CONFLICT","message":"Record has changed. Reload and review.","fieldErrors":[]},"correlationId":"request-id"}
+```
+
+Use `Idempotency-Key` for retriable mutations and `expectedVersion` for state transitions. Validate DTOs at service ingress, including internal calls. OpenAPI contracts include auth scopes, request/response models, errors and examples; contract CI checks backward compatibility. Internal routes are not exposed via gateway public routing.
+
+### 6.1 Endpoint catalogue
+
+In the following catalogue `E` means `/api/v1/events/{eventId}` and `P` means `/api/v1`. `read/write` operations require corresponding permission plus resource scope; platform permissions alone do not imply event access. All list endpoints support bounded pagination and authorized filters. Names are proposed, not implemented.
+
+| Domain | Path | Methods / subroutes | Authorization |
+|---|---|---|---|
+| Auth | P/auth | POST login, logout, refresh, register (if enabled), verify-email, forgot-password, reset-password | public credential flows / session owner |
+| Auth | P/auth/sessions | GET; DELETE /{sessionId} | session owner or authorized revocation |
+| Users | P/users | GET, POST; GET/PATCH /{userId}; POST /{userId}/activate or deactivate | users.manage |
+| Users | P/me | GET, PATCH; GET/PATCH /preferences | self |
+| Roles | P/roles | GET, POST; GET/PATCH /{roleId}; PUT /{roleId}/permissions | roles.manage, delegation limits |
+| Roles | P/permissions | GET | roles.read |
+| Events | P/events | GET, POST | events.list/create |
+| Events | E | GET, PATCH; POST /transitions | events.read/update/transition |
+| Events | E/settings | GET, PATCH | settings.event.manage |
+| Assignments | E/assignments | GET, POST; PATCH/DELETE /{assignmentId} | staff.manage |
+| Guests | E/guests | GET, POST; GET/PATCH /{guestId}; POST /{guestId}/archive | guests.read/write/archive |
+| Guests | E/guests/{guestId}/gifts | GET | guests.read + gifts.read |
+| Guests | E/guest-categories | GET, POST; PATCH/DELETE /{id} | groups.manage |
+| Guests | E/guest-groups | GET, POST; PATCH/DELETE /{id}; PUT/DELETE /{id}/members/{guestId} | groups.manage |
+| Guests | E/guest-imports | POST; GET /{jobId}; GET /{jobId}/errors | guests.import |
+| Invitations | E/invitations | GET, POST; GET/PATCH /{id}; POST /{id}/send, resend, cancel, rotate-reference | invitations.manage |
+| RSVP | E/invitations/{id}/rsvp | GET, PUT; GET /history | rsvp.read/write |
+| RSVP | P/rsvp/resolve, P/rsvp/respond | POST (conditional) | scoped revocable token only |
+| Gifts | E/gifts | GET, POST; GET /{giftId}; GET /{giftId}/history | gifts.read/submit/history |
+| Gifts | E/gifts/{giftId}/resubmit | POST | gifts.submit; version and state |
+| Verification | E/gifts/{giftId}/decisions | POST | gifts.verify; no self-review by default |
+| Correction | E/gifts/{giftId}/corrections | GET, POST; POST /{correctionId}/decision | gifts.correct.request/approve |
+| Categories | E/gift-categories | GET, POST; PATCH /{id} | gifts.categories.manage |
+| Collection | E/collection-sessions | GET, POST; GET /{id}; POST /{id}/open, close, reopen | collection.manage |
+| Collection | E/collection-sessions/{id}/assignments | GET, POST; DELETE /{assignmentId} | collection.assign |
+| Verification | E/review-queue | GET | gifts.verify |
+| Reporting | E/dashboard | GET | dashboard.read with field-level permissions |
+| Reporting | E/reports/summary | GET | reports.read |
+| Reporting | E/reports/exports | POST; GET /{jobId}; POST /{jobId}/download | reports.export + current access |
+| Notifications | P/notifications | GET; POST /{id}/read; POST /read-all | self |
+| Notifications | P/me/notification-preferences | GET, PATCH | self |
+| Files | E/files | POST /upload-intents; POST /{id}/complete; POST /{id}/download; DELETE /{id} | resource-level file authorization |
+| Audit | E/audit-logs | GET | audit.read.event |
+| Audit | P/admin/audit-logs | GET | audit.read.platform; private data policy |
+| Settings | P/admin/settings | GET, PATCH | settings.platform.manage |
+| Operations | /health/live, /health/ready, /metrics | GET on each service | private monitoring identity |
+
+### 6.2 Cash gift contract
+
+`POST E/gifts`, header `Idempotency-Key: <client-generated-uuid>`.
+
+```json
+{"guestId":"guest-uuid","sessionId":"session-uuid","type":"CASH","amount":"100.00","currency":"USD","collectedAt":"2026-12-10T04:30:00Z","notes":""}
+```
+
+IDs above are illustrative placeholders; production requires valid UUIDs. Derive collector from authenticated principal. Check active event, guest ownership, active collection assignment where required, session status, allowed currency and precision. Server issues reference, pending state, version 1 and immutable first revision. Respond only after commit.
+
+```json
+{"data":{"id":"gift-uuid","reference":"G-000123","status":"PENDING","version":1,"type":"CASH","amount":"100.00","currency":"USD"},"correlationId":"request-id"}
+```
+
+Physical gift uses `type: PHYSICAL`, nonblank description, optional estimateAmount/estimateCurrency pair and file references. No cash amount. OTHER gift follows non-cash policy. Reject mismatched types and unexpected fields. Duplicate hints based on guest, time and amount are advisory; same person may give multiple gifts.
+
+### 6.3 Review and correction contracts
+
+`POST E/gifts/{giftId}/decisions` accepts `{expectedVersion:1, decision:"VERIFY", reason:null}`. Reject or request correction requires reason. Derive reviewer from identity, never body. `POST .../corrections` accepts expectedVersion, proposed revision fields and reason. Approval endpoint accepts expectedVersion and decision. Stale versions return 409; self-review denied by default. Correction pending does not change the previous approved amount. Commands are idempotent; conflicting payloads return 409. Workflow requests are not proof of approval until Gift commits.
+
+### 6.4 Reports, imports and files
+
+Report export accepts format CSV/XLSX/PDF, report type, filters, date range and timezone; returns 202 and job ID. Job states QUEUED/RUNNING/SUCCEEDED/FAILED/EXPIRED. Download requires fresh authorization and an unexpired artifact. Import accepts validated fileId and policy, returns job ID and row outcome summary. File upload intent accepts owner type/id, size, MIME and checksum; returns short-lived signed upload URL and file ID. Complete verifies object metadata, validates content and releases only safe files. Where upload occurs before gift creation, use a scoped temporary upload intent and bind it on gift submission; expire abandoned objects.
+
+## 7. Authentication and authorization design
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant W as Next.js/Auth.js
+  participant A as Authentication
+  participant U as User Authorization
+  participant G as Gateway
+  participant D as Domain service
+  B->>W: Sign in over HTTPS
+  W->>A: Credentials via trusted server channel
+  A->>U: Validate active account
+  A-->>W: Backend access token and session reference
+  W-->>B: Secure HttpOnly session cookie
+  B->>W: Event-scoped action
+  W->>G: Access token + correlation ID
+  G->>D: Validated request
+  D->>U: Current permission and assignment
+  U-->>D: Allow or deny
+  D-->>B: Response via gateway and BFF
+```
+
+The backend is the single API token issuer (`EdDSA`/`Ed25519` + `/.well-known/jwks.json`, `ADR-002`). Auth.js manages browser session, not authoritative backend roles. Server-side token storage linked to an opaque `HttpOnly` browser session cookie (`bffSessionId`) is proved in `WG-S0-03`; `session()` exposes only safe UI identity (`id`, `name`). No token in localStorage or client-visible session payload. Secure, HttpOnly, SameSite cookies; CSRF protection on mutation routes, strict origin validation and no open redirects. Backend token claims: `sub`, `iss`, `aud`, `exp`, `iat`, `jti`, `sid`, `authzVersion`; avoid personal data. Validate allowed signing algorithm (`EdDSA`) and keys, issuer/audience/time; rotate keys with overlap. Approved `G0` lifetimes (`D04`, `ADR-002`): **10-minute access token** (`600s`), **7-day refresh token**, and **0s immediate revocation** on sensitive operations via fail-closed current account/session/permission check. Refresh tokens stored SHA-256-hashed by issuer, rotated atomically with reuse detection and family+session revocation. Serialize refresh per session to avoid parallel refresh race. Logout invalidates server-side session and backend refresh family. Password hashing Argon2id (`64 MiB`, `t=3`, `p=1`). Reset and verification tokens random, hashed, single-use, short-lived. Rate-limit credential and token endpoints; generic responses prevent account enumeration. Admin/invite-only account registration (`D03`, no open public signup).
+
+### 7.1 Authorization algorithm
+
+1. Validate identity, token, account/session status and route context.
+2. Resolve permission from current roles; deny by default.
+3. For event operation, require ownership or active assignment; exceptional platform access requires separately approved and audited policy.
+4. Load resource by both eventId and resource ID. Enforce state, collector assignment, field permissions and separation of duties.
+5. Perform action under authoritative service transaction; log decision and correlation ID without secret data.
+
+Delegated admins cannot grant permissions they do not possess or platform roles. UI visibility is convenience, not a security boundary. Revoke assignments, invalidate authorization cache and check current permission for sensitive writes, downloads and exports. Cross-service identity uses independently scoped credentials (proposed short-lived service JWT or mTLS subject to deployment spike); actor context is validated, never accepted from arbitrary headers.
+
+### 7.2 Role-permission defaults
+
+| Permission group | Owner | Event admin | Collector | Viewer | Platform admin |
+|---|---|---|---|---|---|
+| Event create | Yes | No | No | No | Policy |
+| Event update | Own | Delegated | No | No | Policy |
+| Guest read/write | Own | Assigned | Limited lookup/register | Read | Policy |
+| Invitation/RSVP | Own | Assigned | No default | Read if granted | Policy |
+| Gift submit | Own | Assigned | Assigned session | No | Policy |
+| Gift verify/correct | Authorized | Authorized | No | No | Policy |
+| Reports/export | Own | Delegated | No default | Explicit | Policy |
+| Staff manage | Own | Delegated | No | No | Policy |
+| Audit read | Event | Delegated | Own if granted | Explicit | Platform scope |
+| Platform roles/settings | No | No | No | No | Explicit (excludes private event data per D03) |
+
+Apply fine-grained permissions for amounts, contact fields, history, exports and attachments. Separate collector entry screen from financial dashboard. **D03 (approved 2026-12-10):** Platform-level analytics exclude private event data; scoped aggregates and cache keys must be tested separately by role. All exceptional access has reason, expiry and audit if approved.
+
+## 8. Financial workflows and state consistency
+
+```mermaid
+stateDiagram-v2
+  [*] --> Pending
+  Pending --> Verified: authorized verify
+  Pending --> Rejected: reason required
+  Pending --> RequiresCorrection: reason required
+  RequiresCorrection --> Pending: new revision
+  Verified --> Verified: approved correction replaces effective revision
+```
+
+Gift Management alone owns authoritative state. A correction has its own Pending/Approved/Rejected status; gift remains Verified with existing effective revision until approval. Rejected original submission is terminal by default; replacement workflow requires policy. Event lifecycle Draft → Upcoming → Active → Completed → Archived; cancellation/reopening requires explicit authority and reason. Active is the proposed default for live collection; pre/post-event recording policy must be approved. Collection session states Draft/Open/Closed, controlled reopen. Invitations track delivery separately from RSVP response Pending/Attending/Not Attending/Maybe.
+
+```mermaid
+sequenceDiagram
+  participant C as Collector
+  participant G as Gift service
+  participant DB as Gift database
+  participant O as Outbox relay
+  participant R as Reporting
+  C->>G: Submit gift + idempotency key
+  G->>DB: Atomic gift/revision/idempotency/outbox
+  DB-->>G: Commit
+  G-->>C: Pending reference
+  O->>DB: Lease committed event
+  O->>R: Deliver event (via durable transport)
+  R->>R: Inbox dedupe + projection update
+```
+
+### 8.1 Transaction algorithm
+
+Validate current scope and state, canonicalize validated payload and hash it. Begin transaction; reserve unique idempotency key or load existing record. Same actor/scope/payload returns original committed result after current authorization; mismatched payload or actor fails. Insert gift, revision, audit-safe domain event and idempotency result together. On uniqueness race, retry reading committed record. On failure roll back all writes. Persist keys for approved retry window; never silently reuse expired keys within operational reconciliation window. Review uses conditional version update, immutable decision insert, pointer update and outbox in one transaction. Handle serialization/deadlock retries with bounded backoff. Do not hold DB transactions open across network calls.
+
+Cross-service event closure, assignment revocation and guest archival races need explicit semantics: current authorization and lifecycle checks are admission decisions, not distributed atomic transactions. **D07 (approved 2026-12-10):** Retain active authorized collection session and assignment for S5 submission; closing protocol blocks new admissions, drains accepted operations and reconciles before final archive with an authoritative per-event write gate in Gift; default event timezone is `Asia/Phnom_Penh` and event owner or delegated event admin may reopen/cancel with audit reason. **D08 (approved 2026-12-10):** Keep Gift-owned atomic writes, exact decimal strings, one effective approved revision, transactional outbox, and prior approved value intact until replacement commits; **KHR uses 0 decimals (max `400,000,000 KHR`), USD uses 2 decimals (max `100,000.00 USD`), and self-review is denied (no exception)**. Design and test exact race handling before production; do not claim cross-database atomicity.
+
+### 8.2 Reporting calculation
+
+Verified cash total for event/currency = sum of effective approved cash revisions only. Pending/rejected unapproved submissions separately counted. Physical estimates separately grouped by currency, unknown count displayed. Example: USD 100 + USD 50, KHR 200000, pending USD 20, physical estimate USD 30 gives verified USD 150 and KHR 200000. Approve correction from USD 50 to USD 60: USD 160; original history unchanged. Use PostgreSQL numeric aggregation and decimal library operations, not floats. Preserve currency and formatting through CSV/XLSX/PDF. For Excel, ensure exact values beyond spreadsheet numeric precision are exported as text. No implicit conversion.
+
+## 9. Event-driven communication
+
+**Broker selection (`D06`, `ADR-003`, approved 2026-12-10):** **RabbitMQ (AMQP 0-9-1)** over private network with durable topic exchange (`wgms.domain.events`), dot-delimited routing keys (e.g., `gift.verified`, `gift.correction_approved`), publisher confirms, durable queues, and DLX/DLQ (`*.dlq`), paired with PostgreSQL `OutboxEvent` and `InboxEvent`. Redis/BullMQ is optional for background export rendering jobs only, never financial truth. Require durable at-least-once delivery, acknowledgments, retry/dead-letter policy, monitoring and replay. A development transport is not production evidence. Outbox relay leases records, publishes and marks published after broker confirmation; duplicate delivery is expected. Consumer commits inbox dedupe and mutation before acknowledging. Envelope:
+
+```json
+{"eventId":"uuid","eventType":"GiftVerified","schemaVersion":1,"aggregateId":"uuid","aggregateVersion":2,"eventIdScope":"wedding-uuid","occurredAt":"2026-12-10T04:30:00Z","correlationId":"request-id","payload":{}}
+```
+
+`eventId` identifies message; `eventIdScope` identifies wedding, avoiding overloaded names. Payload allowlist, no raw tokens, passwords or unnecessary contacts. Gift events for reporting carry authorized projection snapshot (giftId, event scope, version, status, effective amount/currency, type, dates and dimension IDs). Secure transport, restricted topic permissions, minimal retention. Audit events carry actor and redacted changes; financial history stays in Gift. Out-of-order messages: ignore older snapshot versions, detect gaps where history is required, reconcile from source. Never discard an audit event solely because a newer aggregate version exists.
+
+| Event | Producer | Consumers |
+|---|---|---|
+| UserCreated, RoleChanged, AssignmentChanged | User | Auth, audit, notification |
+| WeddingEventCreated, EventStatusChanged | Event | Reporting, audit, notification |
+| GuestCreated, GuestUpdated, GuestArchived | Guest | Reporting, audit |
+| InvitationSent, RSVPSubmitted | Invitation | Reporting, notification, audit |
+| GiftSubmitted, GiftVerified, GiftRejected, GiftCorrectionRequested, GiftCorrected | Gift | Reporting, audit, notification, collection |
+| CollectionSessionChanged | Collection | Audit, reporting |
+| ReportGenerated, ExportDownloaded | Reporting | Audit, notification |
+| FileStatusChanged | File | Owning service, audit |
+| SecurityActivityRecorded | Authentication | Audit, authorized alerts |
+
+For retryable failures use bounded exponential backoff with jitter; permanent failures route to dead-letter queue and alert. Replay requires authorization and idempotency. Never use Redis as authoritative financial store. Reconcile report projections against source totals and watermark; show freshness and block final authoritative export if reconciliation cannot complete. Define cross-domain dimension policy (current versus historical guest category) explicitly before release; proposed final reports snapshot dimensions at generation time.
+
+## 10. Frontend architecture and UI/UX
+
+Next.js App Router is proposed; server components for layout and initial safe data, client components for interactive forms/table filters. BFF routes are server-only and allowlisted, not unrestricted proxy. TanStack Query keys include event scope and identity; clear cache on logout, role changes and event switch. No optimistic verified totals or successful gift acknowledgement before commit. Zod forms mirror API constraints but server validation authoritative. Store draft input only in memory by default; no sensitive persistent browser storage. Use skeletons, empty/error/denied states, retry and accessible announcements. Mobile collection uses large tap targets, sticky submit action and minimal fields.
+
+### 10.1 Navigation and routes
+
+| Route | Screen | Key interaction |
+|---|---|---|
+| `/`, `/login` | Redirect / sign-in | Authorized dashboard or sign-in; no marketing page |
+| `/forgot-password`, `/reset-password`, `/verify-email` | Account flows | Safe validation and feedback |
+| `/dashboard` | Cross-event authorized overview | Event selector, upcoming events |
+| `/events`, `/events/new` | Event list/create | Search, status filters, create |
+| `/events/[id]` | Event overview | Details, lifecycle, staff, settings |
+| `/events/[id]/guests` | Guest list | Search, filters, add/edit/import/export |
+| `/events/[id]/guests/[guestId]` | Guest detail | Contact, attendance, gift history by permission |
+| `/events/[id]/groups` | Guest groups/categories | Membership management |
+| `/events/[id]/invitations` | Invitations | Create, send, QR, delivery status |
+| `/events/[id]/rsvp` | RSVP | Response filters, companion counts |
+| `/events/[id]/gifts` | Gifts | Type/status filters, history |
+| `/events/[id]/gifts/new` | Gift entry | Cash/physical/other conditional form |
+| `/events/[id]/gifts/[giftId]` | Gift detail | Revisions, decisions, attachments |
+| `/events/[id]/collection` | Sessions | Staff assignment, session state, fast entry |
+| `/events/[id]/verification` | Review queue | Verify/reject/correct, reason, stale version handling |
+| `/events/[id]/reports` | Financial reports | Separate currency cards, filters, export jobs |
+| `/events/[id]/audit` | Event audit | Authorized filters |
+| `/notifications` | Inbox | Read/unread, safe links |
+| `/admin/users`, `/admin/roles` | Administration | User status, roles, permissions |
+| `/admin/audit`, `/admin/settings` | Platform administration | Policy-scoped audit and configuration |
+| `/settings` | Preferences | Theme, language, notification preferences |
+| `/rsvp` | Conditional guest response | Scoped token; no general event browsing |
+
+### 10.2 Design system
+
+Proposed palette: burgundy #741F3D, champagne #F1E3CF, soft gold #B48A48, warm white #FCFAF7, charcoal #25232A. Use semantic tokens for surface, text, border, primary, success, warning, danger and focus. Gold/champagne decorative only unless contrast tested. Dark theme uses independently tested semantic tokens. Use legible sans-serif with Khmer-capable fallback; full Khmer/English localization future unless approved. Typography hierarchy: page title 24–28px, section title 18–20px, body 14–16px. Spacing 4px base, 8–24px component gaps. Target WCAG 2.2 AA; keyboard focus, labels, error association, non-color status cues, semantic tables and reduced motion. Proposed mobile breakpoint below 768px; use content-driven layout and test actual devices.
+
+### 10.3 Dashboard wireframe
+
+```text
++------------------+-------------------------------------------+
+| WGMS             | Event selector       Notifications  User |
+| Dashboard        | Dashboard / Event overview                |
+| Events           | Verified USD | Verified KHR | Pending    |
+| Guests           | Guest counts | RSVP counts  | Physical   |
+| Gifts            | Gift trend (currency filter)              |
+| Collection       | Recent activity / Pending review          |
+| Reports          | Data refreshed at ...                     |
++------------------+-------------------------------------------+
+```
+
+Hide unauthorized metrics, not merely disabled links. Chart currency selector prevents mixed-unit sums. Mobile sidebar becomes drawer; cards stack; tables horizontal scroll or labeled card views. Reports show applied filters, timezone and freshness. Export buttons reflect permissions and job state.
+
+### 10.4 Collection wireframe and interaction
+
+```text
+Event: Selected wedding / Session: Open
+[Search guest by name or phone]
+Selected guest: Name / category
+[Cash] [Physical] [Other]
+Currency [USD v]    Amount [________]
+Notes [____________________________]
+[Submit gift]
+Pending confirmation / reference / retry status
+```
+
+Generate idempotency key when form submission begins; retain it for identical retry after timeout. If payload changes, require new key; if previous outcome unknown, first reconcile by retrying original request. Disable accidental repeated clicks while pending but do not rely on UI for dedupe. On durable acknowledgement show reference and Pending status. Clear form only after acknowledgement; retain search context for next guest. No offline success claim. Verification detail displays original/proposed values side by side, status, reviewer and reason; stale version requires reload.
+
+## 11. Security, privacy and threat model
+
+| Threat | Control / verification |
+|---|---|
+| Cross-event IDOR | Event-scoped queries, composite constraints, negative tests across reads/writes/exports |
+| Privilege escalation | Current permission checks, delegation limits, audit, revoke tests |
+| Session/token theft | HttpOnly cookies, CSRF, secure server token storage, rotation and revocation |
+| Credential attacks | Argon2id, rate limits, generic errors, secure resets |
+| Injection/XSS | DTO allowlists, parameterized Prisma, safe rendering, CSP and headers |
+| Duplicate or altered gifts | Transactional idempotency, version checks, immutable revisions, reconciliation |
+| Malicious upload | Size/type allowlist, content verification, quarantine and private bucket |
+| Export leakage | Reauthorize job and download, short-lived signed URLs, retention and spreadsheet injection mitigation |
+| Sensitive telemetry | Redaction, access controls, no guest names/gift amounts/tokens in analytics |
+| Service impersonation | Private networking, scoped service credentials, validated actor context |
+| Dependency compromise | Lockfile, review, vulnerability/secret scans, controlled updates |
+| Resource exhaustion | Pagination, quotas, rate limits, queue backpressure, timeouts |
+
+Use HTTPS, restrictive CORS (BFF means no broad browser access to gateway), security headers, validated redirects, least privilege DB credentials (`ADR-001`: separate logical DBs per persistent service with split `NOCREATEDB` migrator vs DML-only runtime roles) and GCS IAM. Audit logs append-oriented with controlled access and `7-year` financial/audit retention (`90-day` operational notification log retention); redact secrets and unnecessary personal data. Log correlation ID, actor, action, resource, event scope and safe change information. Financial revisions retain necessary values under restricted access; do not duplicate full amounts into general logs. Avoid real guest data in development. **D12 (approved 2026-12-10):** Sensitive export downloads expire after `7 days` and require fresh authorization through the application on each new download request rather than relying on unrevoked bearer signed URLs; uploads are capped at `10 MB` (`JPEG`, `PNG`, `WEBP`, `PDF`). **D10 (approved 2026-12-10):** Early file/mail adapter contracts and private synthetic fixtures support S2/S4/S8 ahead of S9/S10, with real provider integration tested before G4; CSV guest import uses **partial-success** (`name` required, `phone`/`email` optional). Notification email delivery retries up to `5` times with bounded backoff. Validate webhook signatures, replay protection, dedupe and provider-specific event semantics before enabling Resend callbacks.
+
+## 12. File, notification and settings design
+
+File lifecycle: INTENT → UPLOADED → QUARANTINED/READY → DELETED/EXPIRED. Use private bucket, random object keys, no user filename in public path; verify content type, size and checksum at completion, scan before making available. Proposed size/type limits require approval; no executable uploads. Owner service validates association and current scope. Clean orphan objects with scheduled reconciliation, never remove referenced evidence silently.
+
+Notifications are asynchronous and never roll back a successful gift. Template identifiers with safe parameters, user/channel preferences, deduplication key and retry history. In-app notifications are scoped to recipient and event; links reauthorize on open. Security alerts and password reset may override optional marketing-like preferences only under approved policy. Email contains minimal information; no gift totals or private guest details by default. Delivery status distinct from RSVP. Resend domain setup and webhook behavior require provider validation.
+
+Settings ownership: platform settings in User service, event settings in Event, user preferences in User, notification preferences in Notification, allowed upload policy in File, credential/security configuration in Auth/deployment secrets. UI may aggregate views but writes route to authoritative owner. Validate and audit configuration changes. Currency precision changes must not reinterpret historical monetary values. Store timezone per event; date filters use explicit local boundaries converted to UTC.
+
+## 13. Deployment and operations
+
+```mermaid
+flowchart LR
+  U[Browser] --> DNS[Cloudflare DNS / approved security settings]
+  DNS --> V[Vercel Next.js BFF]
+  V --> G[Railway gateway HTTPS]
+  G --> P[Private Railway service network]
+  P --> DB[(PostgreSQL logical databases)]
+  P --> Q[Durable broker / jobs]
+  P --> S[Private GCS]
+  P --> M[Resend]
+  V --> O[Sentry]
+  P --> O
+  V --> A[Privacy-configured Umami]
+```
+
+Separate development, staging and production projects, databases, buckets, domains, credentials and signing keys. Vercel preview must never use production data. Gateway is the only public backend ingress; authenticate BFF and user requests. Railway private services use service identities and network restrictions. Cloudflare DNS/TLS/WAF configuration depends on verified hosting compatibility; avoid unsupported proxy assumptions. GCS private bucket with least privilege identity. Resend verified sending domain and SPF/DKIM/DMARC policy. Sentry release tagging and scrubbed errors; Umami excludes sensitive route parameters and financial/guest data.
+
+### 13.1 Environment configuration
+
+| Variable class | Example names | Scope |
+|---|---|---|
+| Web | AUTH_SECRET, API_GATEWAY_URL | server only |
+| API identity | JWT_ISSUER, JWT_AUDIENCE, JWT_SIGNING_KEY / JWKS_URL | issuer signs; validators public keys |
+| Persistence | DATABASE_URL | unique per owning service |
+| Transport | BROKER_URL, REDIS_URL (optional) | relevant service only |
+| Storage | GCS_BUCKET, GCP credential reference | file service only |
+| Mail | RESEND_API_KEY, EMAIL_FROM | notification service only |
+| Telemetry | SENTRY_DSN, RELEASE_ID, UMAMI config | scoped; scrubbed |
+| Runtime | NODE_ENV, PORT, SERVICE_NAME, LOG_LEVEL | per service |
+
+Names are proposed; validate config on startup, document `.env.example` without secrets. Rotate credentials, do not log config values. No production keys in local development or AI prompts.
+
+### 13.2 CI/CD and migration sequence
+
+PR: lint, typecheck, unit tests, service integration tests, API contract compatibility, dependency/secret scans, build, review. Merge: immutable artifacts, staging deploy, per-service migration job, smoke and E2E. Production: approval, backup verification, expand-compatible migration, deploy consumers before new event formats, deploy services and gateway/web in compatible order, monitor and smoke. Rollback application only if schema remains compatible; destructive changes require separate reviewed contract phase and forward-recovery plan. Avoid automatic migration on every replica startup. Git branches and conventional commits follow proposal. Keep deployment evidence and release notes.
+
+### 13.3 Monitoring and recovery
+
+Liveness checks process, readiness checks required dependencies with bounded timeout; no secrets in health responses. Metrics: p95 latency, error rates, DB pool saturation, queue lag, outbox age, dead letters, failed reviews, report reconciliation difference, file failures, email attempts. Alert owners and severity thresholds approved before launch. Correlation IDs propagate browser/BFF/gateway/service/event. Trace redaction and sampling. PostgreSQL backups plus restore exercises; coordinate service restores and replay events/checkpoints to reconcile cross-service consistency. Proposed RPO 24h/RTO 4h as PRD, assess tighter wedding-day needs. Document manual collection contingency: uniquely numbered paper entries, currency and collector recorded, controlled import/reconciliation after restoration, reviewer approval. Not offline synchronization. Run incident playbooks for outage, data mismatch, unauthorized access, queue backlog and credential compromise.
+
+## 14. Non-functional implementation and tests
+
+| PRD target | Design and verification |
+|---|---|
+| NFR-01 isolation | Deny-by-default guards, event IDs, negative API tests |
+| NFR-02 money | Decimal fixtures, concurrency and reconciliation |
+| NFR-03 latency | Indexed queries, bounded pages, load tests; proposed p95 reads <500ms and gift submission <1s at agreed workload |
+| NFR-04 reliability | Retry, circuit breaking, health checks, outage drills; availability TBD |
+| NFR-05 recovery | Restore exercise; proposed RPO/RTO as above |
+| NFR-06 accessibility | WCAG 2.2 AA target; keyboard and screen reader tests |
+| NFR-07 compatibility | Desktop/tablet/mobile; browser support matrix TBD |
+| NFR-08 maintainability | Strict TS, contracts, review, independent migrations |
+| NFR-09 scalability | Independent deployments, async exports, load profiling |
+| NFR-10 privacy | Redaction, retention approval, private storage |
+| NFR-11 observability | Metrics, traces, alerts and operational exercises |
+| NFR-12 deployment | Staging, CI, rollback/recovery rehearsal |
+
+Use Jest, Supertest, Playwright, Postman, OWASP ZAP and k6 as proposed tools. Test real PostgreSQL semantics in integration tests; mocks alone cannot establish transaction integrity. Contract tests for service calls/events and provider adapter failure behavior. E2E fixtures include two owners/events, collector, reviewer, viewer and platform admin with no private access. Run concurrency tests for identical idempotency keys, conflicting payloads, simultaneous reviews, correction approval, event closing race and report replay. Test expired/revoked sessions, cross-event lists/counts/downloads, role escalation, token replay, unsafe uploads, spreadsheet injection, signed URL expiry, failed notification and projection lag. Accessibility: labels, focus order, error announcements, contrast, keyboard-only and mobile touch. Performance workload and thresholds finalized with stakeholders; no benchmark result claimed.
+

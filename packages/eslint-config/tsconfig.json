@@ -1,0 +1,12 @@
+{
+  "extends": "@wgms/typescript-config/base.json",
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true
+  },
+  "include": ["base.mjs", "nestjs.mjs", "nextjs.mjs", "eslint.config.mjs", "index.d.ts"]
+}

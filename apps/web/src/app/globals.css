@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+:root {
+  --wgms-burgundy: #741f3d;
+  --wgms-champagne: #f1e3cf;
+  --wgms-gold: #b48a48;
+  --wgms-warm-white: #fcfaf7;
+  --wgms-charcoal: #1f1d20;
+  --wgms-verified: #15803d;
+  --wgms-pending: #b45309;
+  --wgms-rejected: #b91c1c;
+
+  --background: var(--wgms-warm-white);
+  --foreground: var(--wgms-charcoal);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #171417;
+    --foreground: #f8f4ef;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}

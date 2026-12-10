@@ -1,0 +1,38 @@
+{
+  "name": "@wgms/eslint-config",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared ESLint flat configurations for WGMS",
+  "exports": {
+    "./base": {
+      "types": "./index.d.ts",
+      "default": "./base.mjs"
+    },
+    "./nestjs": {
+      "types": "./index.d.ts",
+      "default": "./nestjs.mjs"
+    },
+    "./nextjs": {
+      "types": "./index.d.ts",
+      "default": "./nextjs.mjs"
+    }
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test config.test.mjs",
+    "build": "tsc --noEmit && eslint ."
+  },
+  "dependencies": {
+    "@eslint/js": "^9.39.0",
+    "eslint": "^9.39.0",
+    "eslint-config-prettier": "^10.1.0",
+    "globals": "^16.0.0",
+    "typescript-eslint": "^8.46.0"
+  },
+  "devDependencies": {
+    "@wgms/typescript-config": "workspace:*",
+    "typescript": "^5.9.3"
+  }
+}

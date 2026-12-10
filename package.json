@@ -1,0 +1,25 @@
+{
+  "name": "wgms-monorepo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Wedding Gift Management System (WGMS) pnpm monorepo",
+  "packageManager": "pnpm@12.28.0",
+  "engines": {
+    "node": ">=22.18.0",
+    "pnpm": ">=12.0.0"
+  },
+  "scripts": {
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "build": "pnpm -r --if-present build",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,json,yml,yaml}\"",
+    "format:write": "prettier --write \"**/*.{ts,tsx,js,mjs,json,yml,yaml}\""
+  },
+  "devDependencies": {
+    "@wgms/eslint-config": "workspace:*",
+    "@wgms/typescript-config": "workspace:*",
+    "prettier": "^3.5.0",
+    "typescript": "^5.9.3"
+  }
+}
