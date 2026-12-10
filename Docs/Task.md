@@ -4,7 +4,7 @@
 **Version:** 1.0 — Gate G0 approved (2026-12-10 — Dim Sareach)  
 **Repository:** `Docs/Task.md`  
 **Baselines:** `Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Design.md`, `Docs/Plan.md` v1.0, `AGENT.md` (root)  
-**Status:** Sprint 0 and Gate `G0` are complete. Sprint 1 is active. `WG-S1-01` and `WG-S1-02` are Done, `WG-S1-03` is in Review, and `WG-S1-05` and `WG-S1-08` are Ready (2026-12-10).
+**Status:** Sprint 0 and Gate `G0` are complete. Sprint 1 is active. `WG-S1-01` through `WG-S1-03` and `WG-S1-05` are Done. `WG-S1-04` is in Review. `WG-S1-06` and `WG-S1-08` are Ready.
 
 ## 1. Execution rules
 
@@ -645,33 +645,40 @@ All six baseline documents (`Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Des
   - Evidence: Each backend app has independent `src/main.ts`, `src/app.module.ts`, Zod-validated `src/config/env.ts`, `src/health/health.controller.ts` (`/health/live`, `/health/ready`), `domain/`/`application/`/`infrastructure/` folders, `Dockerfile`, and Jest tests, with zero shared runtime DB client. Verified `pnpm.cmd install --frozen-lockfile` (exit `0`), `pnpm.cmd run lint`, `typecheck`, `build` (including `next build`), `format:check`, and `test` (`43` passed tests across all `15` packages, exit `0`), plus live HTTP `200` probes on `gateway` (`/health/live`, `/health/ready`), `gift-service` (`/health/live`, `/health/ready`), and `web` (`/api/health/live`, `/api/health/ready`, `/`).
   - Tracking: owner Dim Sareach | branch `main` | reviewer Dim Sareach.
 
-- [ ] **WG-S1-03 — Configure Docker local PostgreSQL and selected broker**
+- [x] **WG-S1-03 — Configure Docker local PostgreSQL and selected broker**
   - Priority: P0; dependencies: WG-S1-01 (satisfied).
   - Acceptance/evidence: Local startup and teardown reproducible; synthetic data only; secrets excluded from Git.
-  - Status: **Review** (2026-12-10). Local infrastructure acceptance checks passed. Human review pending.
+  - Status: **Done**. Dim Sareach explicitly approved the local infrastructure acceptance results on 2026-12-10.
   - Changes: [compose.yaml](../compose.yaml) runs PostgreSQL 16 and RabbitMQ 3 with local-only ports, health checks and named volumes. [.env.example](../.env.example) and [README](../README.md#local-postgresql-and-rabbitmq) cover bootstrap credentials, startup and teardown. Service provisioning remains in `WG-S1-04`.
   - Evidence: Windows Docker Desktop, Linux engine 29.10.1, Compose 5.8.1. Used project `wgms-s103-ee2f922cbb3f`, generated synthetic credentials and ephemeral loopback ports. With that project selected via `-p`, `docker compose config --quiet`, `up -d --wait --wait-timeout 120`, `ps`, RabbitMQ user authentication, `down`, and a second `up -d --wait --wait-timeout 120` all exited 0. Both services were healthy on both starts. After recreation, `exec -T postgres psql -U postgres -d postgres -c "SELECT 1"` returned 1 and `exec -T rabbitmq rabbitmq-diagnostics -q check_port_connectivity` confirmed port 5672. Final `down --volumes` removed the disposable project's containers, network and volumes (exit 0).
   - Configuration checks: `docker compose --env-file .env.example config --quiet` rejected empty bootstrap passwords (expected exit 1). `git check-ignore .env` and `prettier --check compose.yaml` passed (exit 0).
-  - Tracking: owner/reviewer Dim Sareach | uncommitted working tree on `main` | no commit, remote or PR | review required before `WG-S1-04`.
+  - Tracking: owner/reviewer Dim Sareach | implementation commit `2890f78` on `main`.
 
 - [ ] **WG-S1-04 — Create service-specific Prisma schemas, credentials and migration commands**
-  - Priority: P0; dependencies: WG-S1-02 (satisfied), WG-S1-03 (pending).
+  - Priority: P0; dependencies: WG-S1-02 and WG-S1-03 (both satisfied).
   - Acceptance/evidence: Each service migrates independently; cross-service access denied.
-  - Tracking: owner Dim Sareach | issue/PR TBD | test evidence TBD | reviewer Dim Sareach.
+  - Status: **Review** (2026-12-10). Implemented ADR-001 for eleven persistent services. Each owns its Prisma 6.19.3 schema, generated client, logical database, migration history, migrator and runtime role. The baseline migration establishes permissions. Domain tables follow with their feature tasks.
+  - Setup and commands: [service database workflow](../README.md#service-databases), [local provisioning](../infra/postgres/provision-local.mjs), [isolation checks](../infra/postgres/verify-local.mjs). Credentials are generated separately per role, ignored by Git and excluded from Docker build contexts.
+  - Evidence: Windows, Node 26.15.0, pnpm 12.28.0 and disposable PostgreSQL 16 project `wgms-s104-46d69f1ef54a`. Two runs of `node infra/postgres/provision-local.mjs` succeeded. For each of the eleven services, `pnpm --filter @wgms/<name>-service run db:migrate` and `db:generate` exited 0. A second gift migration found no pending changes. `node infra/postgres/verify-local.mjs` exited 0: all 22 roles authenticated to their own database, had CONNECT only to their own WGMS database, and were denied a real connection to a neighboring service. Each migrator showed one completed baseline. Each runtime role lacked schema CREATE and migration ledger UPDATE. Test resources and temporary credentials were cleaned up.
+  - Verification note: An initial run stopped on an overly narrow expected Prisma error code. The check now accepts the database permission-denied diagnostic as well. The complete fresh-cluster rerun passed.
+  - Workspace checks: `pnpm.cmd install --offline --frozen-lockfile`, `pnpm.cmd run format:check`, `lint`, `typecheck`, `build`, and `test` all exited 0.
+  - Tracking: owner/reviewer Dim Sareach | feature branch `feature/WG-S1-04-service-databases` | pending human review.
 
-- [ ] **WG-S1-05 — Build shared contracts, validation, API client and UI foundations**
+- [x] **WG-S1-05 — Build shared contracts, validation, API client and UI foundations**
   - Priority: P0; dependencies: WG-S1-01 (satisfied), WG-S1-02 (satisfied).
   - Acceptance/evidence: Versioned contracts build; no shared business persistence or unreviewed contract change.
+  - Status: **Done — Verified (2026-12-10)**. Created `@wgms/contracts`, `@wgms/validation`, `@wgms/api-client`, and `@wgms/ui` with zero database clients or shared business persistence.
+  - Evidence: Implemented `v1` REST/event/gift/upload/currency contracts (`@wgms/contracts`), strict Zod + `BigInt` monetary validation (`KHR` 0 dec max `400000000`, `USD` 2 dec max `100000.00`, formula sanitization in `@wgms/validation`), typed `WgmsApiClient` with `x-correlation-id`/`Idempotency-Key` propagation (`@wgms/api-client`), and accessible `Button`, `Card`, `StatusBadge`, `AlertBanner`, and `MoneyDisplay` (`Unknown` for null estimates) primitives (`@wgms/ui`). Verified `pnpm.cmd install --offline`, `build`, `lint`, `typecheck`, `format:check`, and `test` across all `19` packages (`55` tests passed: `2` contracts, `6` validation, `2` api-client, `2` ui, `4` typescript-config, `1` eslint-config, `2` gateway, `33` domain services, `3` web; exit `0`).
+  - Tracking: owner Dim Sareach | branch `feature/WG-S1-04-service-databases` (preserved alongside uncommitted `WG-S1-04` review work) | reviewer Dim Sareach.
+
+- [ ] **WG-S1-06 — Implement gateway routing, error envelope, correlation IDs and private metrics**
+  - Priority: P0; dependencies: WG-S1-02 (satisfied), WG-S1-05 (satisfied).
+  - Acceptance/evidence: Invalid payload returns documented error; correlation ID propagates without sensitive data.
   - Status: **Ready**.
   - Tracking: owner Dim Sareach | issue/PR TBD | test evidence TBD | reviewer Dim Sareach.
 
-- [ ] **WG-S1-06 — Implement gateway routing, error envelope, correlation IDs and private metrics**
-  - Priority: P0; dependencies: WG-S1-02, WG-S1-05.
-  - Acceptance/evidence: Invalid payload returns documented error; correlation ID propagates without sensitive data.
-  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
-
 - [ ] **WG-S1-07 — Establish audit event envelope, outbox/inbox primitives and synthetic fixtures**
-  - Priority: P0; dependencies: WG-S1-04, WG-S1-05.
+  - Priority: P0; dependencies: WG-S1-04 (in Review), WG-S1-05 (satisfied).
   - Acceptance/evidence: Event IDs and versions persist; replay fixture deduplicates; no secrets in event payload.
   - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
 
@@ -680,7 +687,6 @@ All six baseline documents (`Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Des
   - Acceptance/evidence: CI runs lint, typecheck, build, tests and scans; failed check blocks merge.
   - Status: **Ready**.
   - Tracking: owner Dim Sareach | issue/PR TBD | test evidence TBD | reviewer Dim Sareach.
-  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
 
 - [ ] **WG-S1-09 — Document onboarding, environment examples and local smoke test**
   - Priority: P0; dependencies: WG-S1-03, WG-S1-04, WG-S1-06, WG-S1-07, WG-S1-08.
@@ -2557,6 +2563,6 @@ Before coding, read the five documents under Docs and the [root engineering guid
 
 ## 11. Status and approval
 
-All Sprint 0 tasks (`WG-S0-01` through `WG-S0-08`), **Gate `G0`**, **`WG-S1-01`**, and **`WG-S1-02`** are **Done** (`2026-12-10`). Remaining Sprint 1+ tasks (`WG-S1-03` onward) and gates `G1`–`G7` remain unchecked.
+All Sprint 0 tasks, Gate `G0`, and Sprint 1 tasks `WG-S1-01`, `WG-S1-02`, `WG-S1-03`, and `WG-S1-05` are Done (2026-12-10). `WG-S1-04` is in Review on `feature/WG-S1-04-service-databases`. Gates `G1`–`G7` remain open.
 
-The [root engineering guide](../AGENT.md) is active at repository root (`D01`). Dim Sareach's review of `WG-S1-03` is pending. The earliest independent Ready task is `WG-S1-05`; `WG-S1-08` is also Ready. Acceptance of `WG-S1-03` satisfies the remaining dependency for `WG-S1-04`.
+The [root engineering guide](../AGENT.md) governs work on `WG-S1-04`, `WG-S1-06`, and `WG-S1-08`. Next eligible Ready tasks: **`WG-S1-06`** and **`WG-S1-08`** (and `WG-S1-04` awaits human review signoff).
