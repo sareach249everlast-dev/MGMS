@@ -57,8 +57,44 @@ The ports bind to loopback. Use synthetic data only. Normal teardown preserves
 the named volumes, including their initialized credentials, for the next
 startup. Changing a bootstrap password in `.env` alone does not rotate an
 existing volume's credentials. Reserve the PostgreSQL administrator for local
-bootstrap. Service roles, databases and Prisma migrations are tracked in
-`WG-S1-04`.
+bootstrap.
+
+### Service databases
+
+With local PostgreSQL running, provision all eleven logical databases from
+the workspace root. Then deploy and generate for each service you need. For
+example, to prepare the gift service:
+
+```sh
+pnpm run db:provision:local
+pnpm --filter @wgms/gift-service run db:migrate
+pnpm --filter @wgms/gift-service run db:generate
+```
+
+Provisioning uses the local Docker engine and preserves existing databases
+and passwords on retry. Keep the host port stable with retained volumes.
+Each service directory holds two ignored files, `.env.runtime.local` and
+`.env.migrate.local`. Each defines that service's own URL (for example,
+`GIFT_DATABASE_URL`), with different credentials. Load the runtime file
+when starting the service locally, e.g. from its directory run
+`node --env-file=.env.runtime.local dist/main.js` after building. Run the
+database commands in a shell without exported placeholder or conflicting URLs.
+Controlled migration jobs can inject the service-specific migrator URL
+directly. Keep migrator credentials out of application processes.
+
+To verify all eleven services on the local cluster:
+
+```sh
+pnpm --filter "@wgms/*-service" run db:migrate
+pnpm --filter "@wgms/*-service" run db:generate
+node infra/postgres/verify-local.mjs
+```
+
+Each service owns its Prisma schema, migration history and generated client.
+The first migration sets schema permissions and default privileges for future
+tables. Add domain tables and any tighter table-specific grants in their owning
+feature migrations. For changes requiring a shadow database, use a disposable
+service-owned shadow database or review generated SQL before migration deployment.
 
 ## Repository Structure
 
