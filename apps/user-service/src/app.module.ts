@@ -16,6 +16,7 @@ import {
   UsersController,
 } from "./infrastructure/http/user.controllers.js";
 import { PrismaRbacStore } from "./infrastructure/persistence/prisma-rbac.store.js";
+import { UserOutboxRelay } from "./infrastructure/persistence/prisma-user-outbox.relay.js";
 import { PrismaUserStore } from "./infrastructure/persistence/prisma-user.store.js";
 import { UserPrismaService } from "./infrastructure/persistence/prisma.service.js";
 
@@ -37,6 +38,7 @@ import { UserPrismaService } from "./infrastructure/persistence/prisma.service.j
     UserPrismaService,
     PrismaUserStore,
     PrismaRbacStore,
+    UserOutboxRelay,
     {
       provide: USER_STORE_PORT,
       useExisting: PrismaUserStore,

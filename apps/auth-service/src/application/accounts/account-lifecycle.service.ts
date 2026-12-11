@@ -1,6 +1,12 @@
 import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
+import { DOMAIN_EVENT_TYPES } from "@wgms/contracts";
 import { SERVICE_ENV_TOKEN, type ServiceEnv } from "../../config/env.js";
+import {
+  AUTH_AUDIT_OUTBOX_PORT,
+  type AuthAuditOutboxPort,
+  type RecordAuthAuditEventInput,
+} from "../../domain/audit/auth-audit-outbox.port.js";
 import {
   CREDENTIAL_STORE_PORT,
   type CredentialStorePort,
@@ -82,12 +88,24 @@ export class AccountLifecycleService {
     @Inject(ACCOUNT_LOOKUP_PORT) private readonly accountLookup: AccountLookupPort,
     @Inject(CredentialService) private readonly credentialService: CredentialService,
     @Optional() @Inject(SESSION_STORE_PORT) private readonly sessionStore?: SessionStorePort,
+    @Optional() @Inject(AUTH_AUDIT_OUTBOX_PORT) private readonly auditOutbox?: AuthAuditOutboxPort,
   ) {}
 
-  attemptPublicSignup(): never {
-    if (this.env.REGISTRATION_POLICY === "ADMIN_INVITE_ONLY") {
-      throw new RegistrationDisabledError();
-    }
+  private async emitAudit(input: RecordAuthAuditEventInput): Promise<void> {
+    if (!this.auditOutbox) return;
+    await this.auditOutbox.recordEvent(input).catch(() => undefined);
+  }
+
+  async attemptPublicSignup(correlationId: string = randomUUID()): Promise<never> {
+    await this.emitAudit({
+      eventType: DOMAIN_EVENT_TYPES.AUTH_PUBLIC_SIGNUP_BLOCKED,
+      aggregateId: "00000000-0000-4000-8000-000000000000",
+      actorId: null,
+      resourceType: "RegistrationPolicy",
+      resourceId: this.env.REGISTRATION_POLICY,
+      correlationId,
+      changes: { policy: this.env.REGISTRATION_POLICY, allowed: false },
+    });
     throw new RegistrationDisabledError();
   }
 
@@ -139,6 +157,17 @@ export class AccountLifecycleService {
       })}`,
     );
 
+    await this.emitAudit({
+      eventType: DOMAIN_EVENT_TYPES.AUTH_VERIFICATION_ISSUED,
+      aggregateId: issued.id,
+      actorId: issued.userId,
+      resourceType: "ActionToken",
+      resourceId: issued.id,
+      correlationId,
+      changes: { purpose: issued.purpose },
+      occurredAt: now,
+    });
+
     return { accepted: true, expiresAt: expiresAt.toISOString() };
   }
 
@@ -179,6 +208,17 @@ export class AccountLifecycleService {
         correlationId,
       })}`,
     );
+    await this.emitAudit({
+      eventType: DOMAIN_EVENT_TYPES.AUTH_EMAIL_VERIFIED,
+      aggregateId: updated.userId,
+      aggregateVersion: updated.version,
+      actorId: updated.userId,
+      resourceType: "Credential",
+      resourceId: updated.userId,
+      correlationId,
+      changes: { tokenId: consumed.id, verified: true },
+      occurredAt: now,
+    });
     return updated;
   }
 
@@ -224,6 +264,17 @@ export class AccountLifecycleService {
         correlationId,
       })}`,
     );
+
+    await this.emitAudit({
+      eventType: DOMAIN_EVENT_TYPES.AUTH_INVITE_ISSUED,
+      aggregateId: issued.id,
+      actorId: issued.userId,
+      resourceType: "ActionToken",
+      resourceId: issued.id,
+      correlationId,
+      changes: { purpose: issued.purpose },
+      occurredAt: now,
+    });
 
     return { accepted: true, expiresAt: expiresAt.toISOString() };
   }
@@ -278,6 +329,17 @@ export class AccountLifecycleService {
         correlationId,
       })}`,
     );
+    await this.emitAudit({
+      eventType: DOMAIN_EVENT_TYPES.AUTH_INVITE_ACTIVATED,
+      aggregateId: summary.userId,
+      aggregateVersion: summary.version,
+      actorId: summary.userId,
+      resourceType: "Credential",
+      resourceId: summary.userId,
+      correlationId,
+      changes: { tokenId: consumed.id, activated: true },
+      occurredAt: now,
+    });
     return summary;
   }
 
@@ -336,6 +398,16 @@ export class AccountLifecycleService {
           correlationId,
         })}`,
       );
+      await this.emitAudit({
+        eventType: DOMAIN_EVENT_TYPES.AUTH_PASSWORD_RESET_REQUESTED,
+        aggregateId: issued.id,
+        actorId: issued.userId,
+        resourceType: "ActionToken",
+        resourceId: issued.id,
+        correlationId,
+        changes: { purpose: issued.purpose },
+        occurredAt: now,
+      });
     } catch {
       await this.tokenStore.revokeActiveTokensForUser(account.userId, "PASSWORD_RESET", new Date());
       this.logger.warn(
@@ -394,6 +466,18 @@ export class AccountLifecycleService {
         correlationId,
       })}`,
     );
+
+    await this.emitAudit({
+      eventType: DOMAIN_EVENT_TYPES.AUTH_PASSWORD_RESET_COMPLETED,
+      aggregateId: credential.userId,
+      aggregateVersion: credential.version + 1,
+      actorId: credential.userId,
+      resourceType: "Credential",
+      resourceId: credential.userId,
+      correlationId,
+      changes: { tokenId: consumed.id, sessionsRevoked: Boolean(this.sessionStore) },
+      occurredAt: now,
+    });
 
     return { reset: true };
   }

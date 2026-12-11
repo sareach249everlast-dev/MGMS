@@ -69,8 +69,10 @@ describe("GatewayProxy perimeter authorization and service boundary", () => {
 
   let authServer: Server;
   let userServer: Server;
+  let auditServer: Server;
   let authOrigin = "";
   let userOrigin = "";
+  let auditOrigin = "";
   let gatewayApp: INestApplication;
   let gatewayOrigin = "";
 
@@ -89,6 +91,10 @@ describe("GatewayProxy perimeter authorization and service boundary", () => {
     headers: IncomingMessage["headers"];
   }> = [];
   const capturedUpstreamAuthRequests: Array<{
+    path: string;
+    headers: IncomingMessage["headers"];
+  }> = [];
+  const capturedUpstreamAuditRequests: Array<{
     path: string;
     headers: IncomingMessage["headers"];
   }> = [];
@@ -222,12 +228,45 @@ describe("GatewayProxy perimeter authorization and service boundary", () => {
       sendJson(res, 404, { error: { code: "NOT_FOUND", message: "Not found" } });
     });
 
+    auditServer = createServer((req, res) => {
+      const url = new URL(req.url ?? "/", "http://127.0.0.1");
+      capturedUpstreamAuditRequests.push({ path: url.pathname, headers: req.headers });
+
+      if (!verifyInternalServiceBearer(req.headers.authorization, INTERNAL_TOKEN)) {
+        sendJson(res, 404, { error: { code: "NOT_FOUND", message: "Resource not found" } });
+        return;
+      }
+
+      if (req.method === "GET" && url.pathname === "/admin/audit-logs") {
+        sendJson(res, 200, {
+          data: [{ id: randomUUID(), action: "user.role_assigned", eventId: null }],
+          meta: { nextCursor: null, hasMore: false },
+          correlationId: randomUUID(),
+        });
+        return;
+      }
+
+      const eventAuditMatch = /^\/events\/([^/]+)\/audit-logs$/.exec(url.pathname);
+      if (req.method === "GET" && eventAuditMatch) {
+        sendJson(res, 200, {
+          data: [{ id: randomUUID(), action: "auth.login_succeeded", eventId: eventAuditMatch[1] }],
+          meta: { nextCursor: null, hasMore: false },
+          correlationId: randomUUID(),
+        });
+        return;
+      }
+
+      sendJson(res, 404, { error: { code: "NOT_FOUND", message: "Not found" } });
+    });
+
     authOrigin = await listenHttpServer(authServer);
     userOrigin = await listenHttpServer(userServer);
+    auditOrigin = await listenHttpServer(auditServer);
 
     process.env.NODE_ENV = "test";
     process.env.AUTH_SERVICE_ORIGIN = authOrigin;
     process.env.USER_SERVICE_ORIGIN = userOrigin;
+    process.env.AUDIT_SERVICE_ORIGIN = auditOrigin;
     process.env.JWKS_URL = `${authOrigin}/.well-known/jwks.json`;
     process.env.JWT_ISSUER = authOrigin;
     process.env.JWT_AUDIENCE = "wgms-api";
@@ -245,6 +284,7 @@ describe("GatewayProxy perimeter authorization and service boundary", () => {
     await gatewayApp.close();
     await closeHttpServer(authServer);
     await closeHttpServer(userServer);
+    await closeHttpServer(auditServer);
     process.env = originalEnv;
   });
 
@@ -254,11 +294,12 @@ describe("GatewayProxy perimeter authorization and service boundary", () => {
     userState.clear();
     capturedUpstreamUserRequests.length = 0;
     capturedUpstreamAuthRequests.length = 0;
+    capturedUpstreamAuditRequests.length = 0;
 
     userState.set(ADMIN_USER_ID, {
       isActive: true,
       authzVersion: 1,
-      platformPermissions: ["users.manage", "roles.read", "roles.manage"],
+      platformPermissions: ["users.manage", "roles.read", "roles.manage", "audit.read.platform"],
       eventPermissionsByEvent: {
         [EVENT_A_ID]: ["staff.manage", "events.read"],
       },
@@ -269,7 +310,7 @@ describe("GatewayProxy perimeter authorization and service boundary", () => {
       authzVersion: 1,
       platformPermissions: [],
       eventPermissionsByEvent: {
-        [EVENT_A_ID]: ["staff.manage", "events.read"],
+        [EVENT_A_ID]: ["staff.manage", "events.read", "audit.read.event"],
       },
     });
 
@@ -567,5 +608,48 @@ describe("GatewayProxy perimeter authorization and service boundary", () => {
       headers: { authorization: `Bearer ${token}` },
     });
     expect(res.status).toBe(503);
+  });
+
+  it("enforces D03 boundaries on platform and event audit log gateway routes", async () => {
+    const { token: adminToken } = issueToken(ADMIN_USER_ID);
+    const { token: memberToken } = issueToken(MEMBER_USER_ID);
+
+    const memberPlatformAudit = await fetch(`${gatewayOrigin}/api/v1/admin/audit-logs`, {
+      headers: { authorization: `Bearer ${memberToken}` },
+    });
+    expect(memberPlatformAudit.status).toBe(403);
+
+    const adminPlatformAudit = await fetch(`${gatewayOrigin}/api/v1/admin/audit-logs`, {
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(adminPlatformAudit.status).toBe(200);
+
+    const memberEventAAudit = await fetch(
+      `${gatewayOrigin}/api/v1/events/${EVENT_A_ID}/audit-logs`,
+      {
+        headers: { authorization: `Bearer ${memberToken}` },
+      },
+    );
+    expect(memberEventAAudit.status).toBe(200);
+
+    const memberEventBAudit = await fetch(
+      `${gatewayOrigin}/api/v1/events/${EVENT_B_ID}/audit-logs`,
+      {
+        headers: { authorization: `Bearer ${memberToken}` },
+      },
+    );
+    expect(memberEventBAudit.status).toBe(403);
+
+    const adminEventAAudit = await fetch(
+      `${gatewayOrigin}/api/v1/events/${EVENT_A_ID}/audit-logs`,
+      {
+        headers: { authorization: `Bearer ${adminToken}` },
+      },
+    );
+    expect(adminEventAAudit.status).toBe(403);
+    expect(capturedUpstreamAuditRequests.map((entry) => entry.path)).toEqual([
+      "/admin/audit-logs",
+      `/events/${EVENT_A_ID}/audit-logs`,
+    ]);
   });
 });

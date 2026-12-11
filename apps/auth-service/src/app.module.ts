@@ -28,7 +28,9 @@ import {
 } from "./infrastructure/http/auth-session.controller.js";
 import { ResendAuthMailAdapter } from "./infrastructure/mail/resend-auth-mail.adapter.js";
 import { SyntheticAuthMailAdapter } from "./infrastructure/mail/synthetic-auth-mail.adapter.js";
+import { AUTH_AUDIT_OUTBOX_PORT } from "./domain/audit/auth-audit-outbox.port.js";
 import { PrismaActionTokenStore } from "./infrastructure/persistence/prisma-action-token.store.js";
+import { PrismaAuthOutboxStore } from "./infrastructure/persistence/prisma-auth-outbox.store.js";
 import { PrismaCredentialStore } from "./infrastructure/persistence/prisma-credential.store.js";
 import { PrismaSessionStore } from "./infrastructure/persistence/prisma-session.store.js";
 import { AuthPrismaService } from "./infrastructure/persistence/prisma.service.js";
@@ -51,6 +53,7 @@ import { EdDsaTokenService } from "./infrastructure/tokens/eddsa-token.service.j
     Argon2PasswordHasher,
     PrismaCredentialStore,
     PrismaActionTokenStore,
+    PrismaAuthOutboxStore,
     PrismaSessionStore,
     EdDsaTokenService,
     SyntheticAuthMailAdapter,
@@ -72,6 +75,10 @@ import { EdDsaTokenService } from "./infrastructure/tokens/eddsa-token.service.j
     {
       provide: SESSION_STORE_PORT,
       useExisting: PrismaSessionStore,
+    },
+    {
+      provide: AUTH_AUDIT_OUTBOX_PORT,
+      useExisting: PrismaAuthOutboxStore,
     },
     {
       provide: ACCESS_TOKEN_ISSUER_PORT,

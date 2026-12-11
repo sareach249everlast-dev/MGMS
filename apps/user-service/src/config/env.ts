@@ -8,6 +8,8 @@ const serviceEnvSchema = z.object({
   LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug"]).default("info"),
   DATABASE_URL: z.string().url().optional(),
   INTERNAL_SERVICE_TOKEN: z.string().min(32).optional(),
+  BROKER_URL: z.url({ protocol: /^amqps?$/ }).optional(),
+  OUTBOX_RELAY_INTERVAL_MS: z.coerce.number().int().min(100).max(60_000).default(1000),
 });
 
 export type ServiceEnv = z.infer<typeof serviceEnvSchema>;
@@ -28,6 +30,8 @@ export function parseServiceEnv(
     LOG_LEVEL: rawEnv.LOG_LEVEL,
     DATABASE_URL: rawEnv.DATABASE_URL ?? rawEnv.USER_DATABASE_URL,
     INTERNAL_SERVICE_TOKEN: rawEnv.INTERNAL_SERVICE_TOKEN || undefined,
+    BROKER_URL: rawEnv.BROKER_URL || undefined,
+    OUTBOX_RELAY_INTERVAL_MS: rawEnv.OUTBOX_RELAY_INTERVAL_MS || undefined,
   });
   if (!parsed.success) {
     throw new Error("Invalid environment configuration for user-service");

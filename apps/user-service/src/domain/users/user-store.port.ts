@@ -10,6 +10,7 @@ export interface CreateUserRecordInput {
   readonly locale: string;
   readonly theme: string;
   readonly timezone: string;
+  readonly actorUserId?: string;
   readonly correlationId: string;
   readonly now: Date;
 }
@@ -33,6 +34,7 @@ export interface UpdateUserProfileInput {
   readonly phone?: string | null;
   readonly expectedVersion: number;
   readonly requireActive: boolean;
+  readonly actorUserId?: string;
   readonly correlationId: string;
   readonly now: Date;
 }
@@ -43,6 +45,7 @@ export interface UpdateUserPreferencesInput {
   readonly theme?: string;
   readonly timezone?: string;
   readonly expectedVersion: number;
+  readonly actorUserId?: string;
   readonly correlationId: string;
   readonly now: Date;
 }
@@ -52,6 +55,7 @@ export interface TransitionUserStatusInput {
   readonly targetStatus: "ACTIVE" | "DISABLED";
   readonly reason: string | null;
   readonly expectedVersion: number;
+  readonly actorUserId?: string;
   readonly correlationId: string;
   readonly now: Date;
 }

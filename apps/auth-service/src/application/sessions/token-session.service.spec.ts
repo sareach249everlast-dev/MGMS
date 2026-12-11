@@ -11,6 +11,10 @@ import { generateKeyPairSync, randomUUID } from "node:crypto";
 import type { AddressInfo } from "node:net";
 import { parseServiceEnv, type ServiceEnv, SERVICE_ENV_TOKEN } from "../../config/env.js";
 import {
+  type AuthAuditOutboxPort,
+  type RecordAuthAuditEventInput,
+} from "../../domain/audit/auth-audit-outbox.port.js";
+import {
   CREDENTIAL_STORE_PORT,
   type CreateCredentialRecordInput,
   type CredentialStorePort,
@@ -359,6 +363,12 @@ describe("TokenSessionService, EdDsaTokenService, and Session Rotation HTTP (WG-
     const sessionStore = new InMemorySessionStore(credentialStore);
     const tokenIssuer = new EdDsaTokenService(env);
     const accountLookup = new MutableAccountLookup();
+    const capturedAuditEvents: RecordAuthAuditEventInput[] = [];
+    const auditOutbox: AuthAuditOutboxPort = {
+      async recordEvent(input) {
+        capturedAuditEvents.push(input);
+      },
+    };
 
     const sessionService = new TokenSessionService(
       env,
@@ -368,6 +378,7 @@ describe("TokenSessionService, EdDsaTokenService, and Session Rotation HTTP (WG-
       hasher,
       accountLookup,
       credentialService,
+      auditOutbox,
     );
 
     const logMessages: string[] = [];
@@ -601,16 +612,28 @@ describe("TokenSessionService, EdDsaTokenService, and Session Rotation HTTP (WG-
         sessionService.authenticateAccessToken(ownerLogin.data.accessToken),
       ).rejects.toThrow(InvalidSessionError);
 
-      // Verify zero tokens/passwords leaked in logs.
+      // Verify zero tokens/passwords leaked in logs and security audit outbox.
       const allLogs = logMessages.join("\n");
+      const allAudit = JSON.stringify(capturedAuditEvents);
+      const emittedTypes = new Set(capturedAuditEvents.map((e) => e.eventType));
+      expect(emittedTypes.has("auth.login_failed")).toBe(true);
+      expect(emittedTypes.has("auth.login_succeeded")).toBe(true);
+      expect(emittedTypes.has("auth.session_refreshed")).toBe(true);
+      expect(emittedTypes.has("auth.refresh_reuse_detected")).toBe(true);
+      expect(emittedTypes.has("auth.logout")).toBe(true);
+      expect(emittedTypes.has("auth.session_revoked")).toBe(true);
+
       for (const secret of [
         password,
+        "Wrong-Password-2026!",
+        email,
         loginJson.data.accessToken,
         loginJson.data.refreshToken,
         gen2.data.accessToken,
         gen2.data.refreshToken,
       ]) {
         expect(allLogs).not.toContain(secret);
+        expect(allAudit).not.toContain(secret);
       }
     } finally {
       await app.close();

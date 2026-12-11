@@ -1,13 +1,16 @@
 import { DOMAIN_EVENT_TYPES } from "@wgms/contracts";
 import {
+  OutboxRelayRunner,
   REDACTED_VALUE,
   buildAuditEventEnvelope,
   buildDomainEventEnvelope,
+  buildOutboxWireEnvelope,
   computeOutboxBackoffMs,
   createOutboxRecordInput,
   createSyntheticWgmsFixtures,
   isNewerAggregateVersion,
   redactSensitiveData,
+  type WireOutboxEvent,
 } from "./index.js";
 
 describe("@wgms/observability", () => {
@@ -91,5 +94,56 @@ describe("@wgms/observability", () => {
     expect(platformAdmin?.assignedEventIds).toEqual([]);
     const physical = fx.gifts.find((g) => g.type === "PHYSICAL");
     expect(physical?.estimateAmount).toBeNull();
+  });
+
+  it("redacts wire outbox envelopes and retries failed publishes with bounded backoff", async () => {
+    const sample: WireOutboxEvent = {
+      id: "00000000-0000-4000-8000-00000000b001",
+      eventId: "00000000-0000-4000-8000-00000000b002",
+      aggregateId: "00000000-0000-4000-8000-00000000a001",
+      aggregateVersion: 1,
+      eventType: DOMAIN_EVENT_TYPES.AUTH_LOGIN_SUCCEEDED,
+      schemaVersion: 1,
+      eventIdScope: null,
+      correlationId: "corr-outbox-1",
+      payloadJson: { actorId: "user-1", password: "leaked", token: "secret-tok" },
+      occurredAt: new Date("2026-12-11T00:00:00Z"),
+      attemptCount: 0,
+    };
+
+    const envelope = buildOutboxWireEnvelope(sample);
+    expect(JSON.stringify(envelope)).not.toContain("leaked");
+    expect(JSON.stringify(envelope)).not.toContain("secret-tok");
+
+    const published: string[] = [];
+    const failed: Array<{ id: string; attemptCount: number }> = [];
+    let attempt = 0;
+
+    const relay = new OutboxRelayRunner(
+      {
+        leasePendingBatch: async () => [sample],
+        markPublished: async (id) => {
+          published.push(id);
+        },
+        markRetryFailed: async (id, attemptCount) => {
+          failed.push({ id, attemptCount });
+        },
+      },
+      {
+        publish: async () => {
+          attempt += 1;
+          if (attempt === 1) throw new Error("broker down");
+        },
+        close: async () => undefined,
+      },
+    );
+
+    expect(await relay.flushOnce()).toBe(0);
+    expect(failed).toEqual([{ id: sample.id, attemptCount: 1 }]);
+    expect(published).toEqual([]);
+
+    expect(await relay.flushOnce()).toBe(1);
+    expect(published).toEqual([sample.id]);
+    await relay.stop();
   });
 });

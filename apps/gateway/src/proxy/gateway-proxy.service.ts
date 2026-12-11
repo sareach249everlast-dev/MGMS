@@ -30,7 +30,7 @@ interface RoutePolicy {
   readonly scope: "SELF" | "PLATFORM" | "EVENT";
   readonly requiredPermission?: string;
   readonly routeEventId?: string;
-  readonly upstream: "auth" | "user" | "unimplemented";
+  readonly upstream: "auth" | "user" | "audit" | "unimplemented";
 }
 
 export interface GatewayProxyRequest {
@@ -154,10 +154,23 @@ function classifyAuthenticatedRoute(method: string, pathname: string): RoutePoli
     return { scope: "PLATFORM", requiredPermission: "roles.manage", upstream: "user" };
   }
 
+  if (upperMethod === "GET" && pathname === "/admin/audit-logs") {
+    return { scope: "PLATFORM", requiredPermission: "audit.read.platform", upstream: "audit" };
+  }
+
   const eventMatch = /^\/events\/([^/]+)(\/.*)?$/.exec(pathname);
   if (eventMatch) {
     const routeEventId = eventMatch[1];
     const subPath = eventMatch[2] ?? "";
+
+    if (upperMethod === "GET" && subPath === "/audit-logs") {
+      return {
+        scope: "EVENT",
+        requiredPermission: "audit.read.event",
+        routeEventId,
+        upstream: "audit",
+      };
+    }
 
     if (upperMethod === "GET" && subPath === "/assignments") {
       return {
@@ -300,7 +313,27 @@ export class GatewayProxyService {
       );
     }
 
-    return this.forwardToUserService(req, subPath, parsedUrl.search, claims, correlationId);
+    if (policy.upstream === "audit") {
+      return this.forwardToInternalService(
+        this.env.AUDIT_SERVICE_ORIGIN,
+        "Audit",
+        req,
+        subPath,
+        parsedUrl.search,
+        claims,
+        correlationId,
+      );
+    }
+
+    return this.forwardToInternalService(
+      this.env.USER_SERVICE_ORIGIN,
+      "User",
+      req,
+      subPath,
+      parsedUrl.search,
+      claims,
+      correlationId,
+    );
   }
 
   private async verifyUpstreamSession(accessToken: string, correlationId: string): Promise<void> {
@@ -429,15 +462,22 @@ export class GatewayProxyService {
     );
   }
 
-  private async forwardToUserService(
+  private async forwardToInternalService(
+    origin: string | undefined,
+    label: string,
     req: GatewayProxyRequest,
     subPath: string,
     search: string,
     claims: VerifiedAccessClaims,
     correlationId: string,
   ): Promise<GatewayProxyResult> {
-    if (!this.env.USER_SERVICE_ORIGIN || !this.env.INTERNAL_SERVICE_TOKEN) {
-      return errorResponse(503, "SERVICE_UNAVAILABLE", "User service unavailable", correlationId);
+    if (!origin || !this.env.INTERNAL_SERVICE_TOKEN) {
+      return errorResponse(
+        503,
+        "SERVICE_UNAVAILABLE",
+        `${label} service unavailable`,
+        correlationId,
+      );
     }
 
     const headers = stripSpoofedIdentityHeaders(req.headers);
@@ -447,7 +487,7 @@ export class GatewayProxyService {
     headers["x-correlation-id"] = correlationId;
 
     return this.proxyHttpRequest(
-      this.env.USER_SERVICE_ORIGIN,
+      origin,
       subPath,
       search,
       req.method,

@@ -1,6 +1,12 @@
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
+import { DOMAIN_EVENT_TYPES } from "@wgms/contracts";
 import { SERVICE_ENV_TOKEN, type ServiceEnv } from "../../config/env.js";
+import {
+  AUTH_AUDIT_OUTBOX_PORT,
+  type AuthAuditOutboxPort,
+  type RecordAuthAuditEventInput,
+} from "../../domain/audit/auth-audit-outbox.port.js";
 import {
   CREDENTIAL_STORE_PORT,
   type CredentialStorePort,
@@ -73,7 +79,13 @@ export class TokenSessionService {
     @Inject(PASSWORD_HASHER_PORT) private readonly hasher: PasswordHasherPort,
     @Inject(ACCOUNT_LOOKUP_PORT) private readonly accountLookup: AccountLookupPort,
     @Inject(CredentialService) private readonly credentialService: CredentialService,
+    @Optional() @Inject(AUTH_AUDIT_OUTBOX_PORT) private readonly auditOutbox?: AuthAuditOutboxPort,
   ) {}
+
+  private async emitAudit(input: RecordAuthAuditEventInput): Promise<void> {
+    if (!this.auditOutbox) return;
+    await this.auditOutbox.recordEvent(input).catch(() => undefined);
+  }
 
   async getJwks(): Promise<JwksDocument> {
     return this.tokenIssuer.getJwks();
@@ -86,6 +98,16 @@ export class TokenSessionService {
 
     if (!account || !account.isActive) {
       await this.hasher.verifyTimingDummy(input.password);
+      await this.emitAudit({
+        eventType: DOMAIN_EVENT_TYPES.AUTH_LOGIN_FAILED,
+        aggregateId: account?.userId ?? "00000000-0000-4000-8000-000000000000",
+        actorId: account?.userId ?? null,
+        resourceType: "Session",
+        resourceId: account?.userId ?? "unknown",
+        correlationId,
+        changes: { reason: account ? "ACCOUNT_INACTIVE" : "INVALID_CREDENTIALS" },
+        occurredAt: new Date(),
+      });
       throw new InvalidCredentialsError();
     }
 
@@ -94,6 +116,18 @@ export class TokenSessionService {
       password: input.password,
     });
     if (!verification.authenticated || !verification.credential.isVerified) {
+      await this.emitAudit({
+        eventType: DOMAIN_EVENT_TYPES.AUTH_LOGIN_FAILED,
+        aggregateId: account.userId,
+        actorId: account.userId,
+        resourceType: "Session",
+        resourceId: account.userId,
+        correlationId,
+        changes: {
+          reason: !verification.authenticated ? "INVALID_PASSWORD" : "EMAIL_UNVERIFIED",
+        },
+        occurredAt: new Date(),
+      });
       throw new InvalidCredentialsError();
     }
 
@@ -129,6 +163,17 @@ export class TokenSessionService {
         correlationId,
       })}`,
     );
+
+    await this.emitAudit({
+      eventType: DOMAIN_EVENT_TYPES.AUTH_LOGIN_SUCCEEDED,
+      aggregateId: sessionId,
+      actorId: account.userId,
+      resourceType: "Session",
+      resourceId: sessionId,
+      correlationId,
+      changes: { familyId, generation: 1, authzVersion },
+      occurredAt: now,
+    });
 
     return {
       accessToken,
@@ -176,6 +221,16 @@ export class TokenSessionService {
           correlationId,
         })}`,
       );
+      await this.emitAudit({
+        eventType: DOMAIN_EVENT_TYPES.AUTH_REFRESH_REUSE_DETECTED,
+        aggregateId: outcome.familyId,
+        actorId: outcome.userId,
+        resourceType: "SessionFamily",
+        resourceId: outcome.familyId,
+        correlationId,
+        changes: { familyRevoked: true },
+        occurredAt: now,
+      });
       throw new RefreshTokenReuseDetectedError();
     }
 
@@ -206,6 +261,22 @@ export class TokenSessionService {
         correlationId,
       })}`,
     );
+
+    await this.emitAudit({
+      eventType: DOMAIN_EVENT_TYPES.AUTH_SESSION_REFRESHED,
+      aggregateId: outcome.session.id,
+      aggregateVersion: outcome.session.generation,
+      actorId: outcome.session.userId,
+      resourceType: "Session",
+      resourceId: outcome.session.id,
+      correlationId,
+      changes: {
+        familyId: outcome.session.familyId,
+        generation: outcome.session.generation,
+        authzVersion,
+      },
+      occurredAt: now,
+    });
 
     return {
       accessToken,
@@ -281,6 +352,16 @@ export class TokenSessionService {
           correlationId,
         })}`,
       );
+      await this.emitAudit({
+        eventType: DOMAIN_EVENT_TYPES.AUTH_LOGOUT,
+        aggregateId: targetFamilyId,
+        actorId: targetUserId,
+        resourceType: "SessionFamily",
+        resourceId: targetFamilyId,
+        correlationId,
+        changes: { revokedOnLogout: true },
+        occurredAt: now,
+      });
     }
 
     return { revoked: true };
@@ -313,6 +394,15 @@ export class TokenSessionService {
         correlationId,
       })}`,
     );
+    await this.emitAudit({
+      eventType: DOMAIN_EVENT_TYPES.AUTH_SESSION_REVOKED,
+      aggregateId: targetSessionId,
+      actorId: actorUserId,
+      resourceType: "Session",
+      resourceId: targetSessionId,
+      correlationId,
+      changes: { familyId: target.familyId },
+    });
     return { revoked: true };
   }
 
@@ -324,6 +414,15 @@ export class TokenSessionService {
     this.logger.log(
       `Revoked all active sessions for user ${JSON.stringify({ userId, count, correlationId })}`,
     );
+    await this.emitAudit({
+      eventType: DOMAIN_EVENT_TYPES.AUTH_SESSIONS_REVOKED_ALL,
+      aggregateId: userId,
+      actorId: userId,
+      resourceType: "User",
+      resourceId: userId,
+      correlationId,
+      changes: { revokedCount: count },
+    });
     return count;
   }
 }

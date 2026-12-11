@@ -31,6 +31,7 @@ export class UserManagementService {
   async createUser(
     dto: CreateUserDto,
     correlationId: string = randomUUID(),
+    actorUserId?: string,
   ): Promise<UserProfileView> {
     const now = new Date();
     const created = await this.store.createUserWithPreferences({
@@ -41,6 +42,7 @@ export class UserManagementService {
       locale: dto.locale ?? "en",
       theme: dto.theme ?? "system",
       timezone: dto.timezone ?? DEFAULT_USER_TIMEZONE,
+      actorUserId,
       correlationId,
       now,
     });
@@ -86,6 +88,7 @@ export class UserManagementService {
     userId: string,
     dto: UpdateProfileDto,
     correlationId: string = randomUUID(),
+    actorUserId?: string,
   ): Promise<UserProfileView> {
     const updated = await this.store.updateProfile({
       userId,
@@ -93,6 +96,7 @@ export class UserManagementService {
       phone: dto.phone,
       expectedVersion: dto.expectedVersion,
       requireActive: false,
+      actorUserId,
       correlationId,
       now: new Date(),
     });
@@ -110,12 +114,14 @@ export class UserManagementService {
     userId: string,
     expectedVersion: number,
     correlationId: string = randomUUID(),
+    actorUserId?: string,
   ): Promise<UserProfileView> {
     const updated = await this.store.transitionStatus({
       userId,
       targetStatus: "ACTIVE",
       reason: null,
       expectedVersion,
+      actorUserId,
       correlationId,
       now: new Date(),
     });
@@ -146,6 +152,7 @@ export class UserManagementService {
       targetStatus: "DISABLED",
       reason,
       expectedVersion,
+      actorUserId,
       correlationId,
       now: new Date(),
     });
@@ -183,6 +190,7 @@ export class UserManagementService {
       phone: dto.phone,
       expectedVersion: dto.expectedVersion,
       requireActive: true,
+      actorUserId: userId,
       correlationId,
       now: new Date(),
     });

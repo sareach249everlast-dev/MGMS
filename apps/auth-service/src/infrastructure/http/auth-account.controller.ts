@@ -68,10 +68,10 @@ export class AuthAccountController {
   ) {}
 
   @Post("register")
-  register(@Headers("x-correlation-id") correlationHeader?: string): never {
+  async register(@Headers("x-correlation-id") correlationHeader?: string): Promise<never> {
     const correlationId = resolveCorrelationId(correlationHeader);
     try {
-      this.lifecycleService.attemptPublicSignup();
+      return await this.lifecycleService.attemptPublicSignup(correlationId);
     } catch (error) {
       if (error instanceof RegistrationDisabledError) {
         throw buildErrorException(403, "FORBIDDEN", error.message, correlationId);

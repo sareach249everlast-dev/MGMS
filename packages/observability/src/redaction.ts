@@ -3,7 +3,8 @@ export const REDACTED_VALUE = "[REDACTED]" as const;
 const SENSITIVE_KEY_PATTERN =
   /(password|passphrase|secret|token|authorization|cookie|api[-_]?key|private[-_]?key|signed[-_]?url|database[-_]?url|signature|dsn)/i;
 
-const PII_TELEMETRY_KEY_PATTERN = /^(email|phone|address|guestName|fullName)$/i;
+const PII_TELEMETRY_KEY_PATTERN =
+  /^(email|emailNormalized|recipientEmail|targetEmail|phone|address|guestName|fullName)$/i;
 
 export interface RedactOptions {
   readonly redactPii?: boolean;

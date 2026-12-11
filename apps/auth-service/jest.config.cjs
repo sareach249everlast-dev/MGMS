@@ -3,6 +3,8 @@ module.exports = {
   testEnvironment: "node",
   testMatch: ["<rootDir>/src/**/*.spec.ts"],
   moduleNameMapper: {
+    "^@wgms/contracts$": "<rootDir>/../../packages/contracts/src/index.ts",
+    "^@wgms/observability$": "<rootDir>/../../packages/observability/src/index.ts",
     "^(\\.{1,2}/.*)\\.js$": "$1",
   },
   transform: {

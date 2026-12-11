@@ -324,7 +324,7 @@ export class UsersController {
     @Headers("x-correlation-id") correlationHeader?: string,
   ) {
     const correlationId = resolveCorrelationId(correlationHeader);
-    await requireUsersManagePermission(
+    const actor = await requireUsersManagePermission(
       this.env,
       this.rbac,
       authorizationHeader,
@@ -337,7 +337,7 @@ export class UsersController {
     }
 
     try {
-      const created = await this.users.createUser(parsed.data, correlationId);
+      const created = await this.users.createUser(parsed.data, correlationId, actor.userId);
       return { data: created, correlationId };
     } catch (error) {
       throw mapDomainError(error, correlationId);
@@ -382,7 +382,7 @@ export class UsersController {
     @Headers("x-correlation-id") correlationHeader?: string,
   ) {
     const correlationId = resolveCorrelationId(correlationHeader);
-    await requireUsersManagePermission(
+    const actor = await requireUsersManagePermission(
       this.env,
       this.rbac,
       authorizationHeader,
@@ -403,7 +403,12 @@ export class UsersController {
     }
 
     try {
-      const updated = await this.users.updateUserProfile(userId, parsed.data, correlationId);
+      const updated = await this.users.updateUserProfile(
+        userId,
+        parsed.data,
+        correlationId,
+        actor.userId,
+      );
       return { data: updated, correlationId };
     } catch (error) {
       throw mapDomainError(error, correlationId);
@@ -421,7 +426,7 @@ export class UsersController {
     @Headers("x-correlation-id") correlationHeader?: string,
   ) {
     const correlationId = resolveCorrelationId(correlationHeader);
-    await requireUsersManagePermission(
+    const actor = await requireUsersManagePermission(
       this.env,
       this.rbac,
       authorizationHeader,
@@ -446,6 +451,7 @@ export class UsersController {
         userId,
         parsed.data.expectedVersion,
         correlationId,
+        actor.userId,
       );
       return { data: updated, correlationId };
     } catch (error) {

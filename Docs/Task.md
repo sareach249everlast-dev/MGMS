@@ -4,7 +4,7 @@
 **Version:** 1.0 — Gate G0 approved (2026-12-10 — Dim Sareach)  
 **Repository:** `Docs/Task.md`  
 **Baselines:** `Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Design.md`, `Docs/Plan.md` v1.0, `AGENT.md` (root)  
-**Status:** Sprint 0 and Gate `G0` are complete. `WG-S1-01` through `WG-S1-07`, `WG-S1-09`, and `WG-S2-01` through `WG-S2-08` are Done (`2026-12-11` approval); `WG-S1-08` overrides are approved and `WG-S1-08` remains in progress pending PR merges/branch protection evidence. Sprint 2 (`WG-S2-09`) is next.
+**Status:** Sprint 0 and Gate `G0` are complete, and Sprint 2 (`WG-S2-01` through `WG-S2-11`) plus Gate `G1` are complete (`2026-12-11` approval). `WG-S1-01` through `WG-S1-07` and `WG-S1-09` are Done (`2026-12-11`); `WG-S1-08` overrides are approved with hosted GitHub PR merges/branch protection pending. `WG-S3-01` is next (awaiting authorization to start Sprint 3).
 
 ## 1. Execution rules
 
@@ -767,20 +767,23 @@ All six baseline documents (`Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Des
   - Evidence (2026-12-11): Windows, Node `26.15.0`, pnpm `12.28.0`. Fixed Prettier formatting and 2 `@typescript-eslint/no-non-null-assertion` lint errors in [`actions.spec.ts`](../apps/web/src/lib/account/actions.spec.ts) and added `no-store` cache headers for recovery paths in [`proxy.ts`](../apps/web/src/proxy.ts). Workspace `format:check`, `lint`, `typecheck`, `build` (all 22 packages including `next build`), and `test` (`@wgms/web`: 3 suites, `11/11` tests passing across `env.spec.ts`, `actions.spec.ts`, `bff-auth.spec.ts`) all exited `0`. Disposable PostgreSQL 16 + RabbitMQ (`wgms-s208-ci`) run deployed all migrations and passed `verify-local.mjs`, `verify-s1-07.mjs`, `verify-s2-07.mjs`, `verify-s2-08.mjs` (`/login`, `/forgot-password`, `/reset-password`, `/verify-email` `200` + `no-store`; member `/settings` `200` + `/admin/roles` `Access denied`; `PLATFORM_ADMIN` `/admin/users` + `/admin/roles` `200` with zero `eyJ` leaks in SSR HTML), and `smoke:local` (`exit 0`), followed by container/credential teardown.
   - Tracking: owner Dim Sareach | branch `feature/WG-S2-07-authjs-bff-shell` | reviewer Dim Sareach (approved 2026-12-11).
 
-- [ ] **WG-S2-09 — Persist authentication and permission audit events**
+- [x] **WG-S2-09 — Persist authentication and permission audit events**
   - Priority: P0; dependencies: WG-S2-03, WG-S2-05.
   - Acceptance/evidence: Actor, action, timestamp and correlation recorded; tokens and passwords redacted.
-  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+  - Status: **Done — Approved (2026-12-11)** by Dim Sareach. Implemented `@wgms/observability` RabbitMQ topology (`wgms.domain.events` / `wgms.domain.dlx` / bounded retry + DLQ + `OutboxEvent` relay via `FOR UPDATE SKIP LOCKED` with `amqplib@2.4.3`), `auth-service` (`OutboxEvent` schema + migration `20261211150000_auth_outbox`, login/refresh/reuse/logout/revoke/verification/invite/reset/blocked-signup audit emission), `user-service` (`UserOutboxRelay` with `actorUserId`), `audit-service` (idempotent `InboxEvent` deduplication, append-only `AuditEntry` persistence with recursive secret/PII redaction, internal + authorized `/admin/audit-logs` & `/events/:eventId/audit-logs` D03 endpoints), and `gateway` `/admin/audit-logs` & `/events/:eventId/audit-logs` proxy routes. Verified via `pnpm.cmd run build` (22 packages exit `0`), `pnpm.cmd run test` (`@wgms/observability` `4/4`, `@wgms/auth-service` `11/11`, `@wgms/user-service` `5/5`, `@wgms/audit-service` `4/4`, `@wgms/gateway` `12/12`), `pnpm.cmd run lint`, `pnpm.cmd run typecheck`, `pnpm.cmd run format:check`, and disposable Docker PostgreSQL 16 + RabbitMQ 3 verification (`verify-local.mjs`, `verify-s1-07.mjs`, `infra/postgres/verify-s2-09.mjs`, `smoke:local`).
+  - Tracking: owner Dim Sareach | branch `feature/WG-S2-09-audit-events` | test evidence `infra/postgres/verify-s2-09.mjs` + workspace tests | reviewer Dim Sareach (approved 2026-12-11).
 
-- [ ] **WG-S2-10 — Run identity integration and negative security tests**
+- [x] **WG-S2-10 — Run identity integration and negative security tests**
   - Priority: P0; dependencies: WG-S2-06, WG-S2-07, WG-S2-08, WG-S2-09.
   - Acceptance/evidence: AC-M01,02,21,23 and AT-15 pass; AT-01 prerequisites verified with synthetic resources.
-  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+  - Status: **Done — Approved (2026-12-11)** by Dim Sareach. Implemented full Sprint 2 negative security and identity integration suite in [`verify-s2-10.mjs`](../infra/postgres/verify-s2-10.mjs) using deterministic synthetic resources (`createSyntheticWgmsFixtures()` covering two isolated events `eventA`/`eventB` and five roles `PLATFORM_ADMIN`, `OWNER`, `EVENT_ADMIN`, `COLLECTOR`, `VIEWER`) plus [`gateway-proxy.spec.ts`](../apps/gateway/src/proxy/gateway-proxy.spec.ts) `D03` audit route tests. Executed complete clean-slate disposable Docker PostgreSQL 16 + RabbitMQ 3 verification across `verify-local.mjs`, `verify-s1-07.mjs`, `verify-s2-01.mjs`–`verify-s2-10.mjs`, and `smoke:local` (all exit `0`): `AT-01 prerequisites`, `AC-M01` (signup block, enumeration-safe login, refresh rotation + reuse family revocation, single-use reset token, forged JWT `401`), `AC-M02` + `AT-15` (0s immediate deactivation lockout across `/api/v1/me`, `/api/bff/me`, and `/dashboard`, cross-event isolation), `AC-M21` (delegation ceiling `403`, `D03` platform/event isolation, immediate assignment revocation `authzVersion` invalidation), and `AC-M23` (direct service boundary fail-closed `401`/`404`, spoofed header overwrite, BFF CSRF `403`, open-redirect guard, and redacted RabbitMQ `AuditEntry` persistence).
+  - Tracking: owner Dim Sareach | branch `feature/WG-S2-09-audit-events` | test evidence `infra/postgres/verify-s2-10.mjs` + `verify-s2-01`..`09` + workspace suite | reviewer Dim Sareach (approved 2026-12-11).
 
-- [ ] **WG-S2-11 — Approve G1**
+- [x] **WG-S2-11 — Approve G1**
   - Priority: P0; dependencies: WG-S2-10.
   - Acceptance/evidence: Technical and security reviewers approve CI, environment, identity and authorization evidence.
-  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+  - Status: **Done — Approved (2026-12-11)** by Dim Sareach. Gate `G1` identity, session, BFF cookie/CSRF, RBAC isolation (`D03`/`D04`), RabbitMQ audit persistence/redaction, negative security suite (`verify-s2-01`–`verify-s2-10`), `format:check`, `lint`, `typecheck`, `build` (`22/22`), `test` (`21/21` projects), `git diff --check`, and `pnpm.cmd audit --audit-level high` (`0` high/critical) verified and approved.
+  - Tracking: owner Dim Sareach | branch `feature/WG-S2-09-audit-events` | test evidence `WG-S2-01`–`WG-S2-10` verification suite | reviewer Dim Sareach (approved 2026-12-11).
 
 ### S3 — Wedding events, details and event-level assignments
 
@@ -2514,7 +2517,7 @@ All rows are pending. Record actual result, environment, artifact, evidence and 
 Story-level done: approved acceptance criteria met; reviewed code merged through required checks; server-side validation and authorization implemented; service data ownership respected; relevant automated tests pass with recorded output; docs and migration notes updated; accessibility and error states reviewed; no unresolved critical defects; task links to evidence. Release-level done: all required initial scope accepted, conditional behavior explicitly decided, critical security and financial tests pass, approved NFRs met or formally resolved without bypassing critical requirements, tested recovery and incident procedures, production smoke checks and stakeholder signoff. No gate is currently passed merely by writing this plan.
 
 - [x] G0: Approved 2026-12-10 by Dim Sareach (`WG-S0-01`–`WG-S0-08`, `WG-S0-01-readiness.md`, `WG-S0-06-provider-compatibility.md`, `ADR-001`, `ADR-002`, `ADR-003`, §9.1).
-- [ ] G1: approval and evidence reference TBD.
+- [x] G1: Approved 2026-12-11 by Dim Sareach (`WG-S2-01`–`WG-S2-11`, `D03`, `D04`, `verify-s2-01`–`verify-s2-10`, RabbitMQ audit outbox/inbox, and workspace CI checks).
 - [ ] G2: approval and evidence reference TBD.
 - [ ] G3: approval and evidence reference TBD.
 - [ ] G4: approval and evidence reference TBD.
@@ -2591,6 +2594,6 @@ Before coding, read the five documents under Docs and the [root engineering guid
 
 ## 11. Status and approval
 
-All Sprint 0 tasks, Gate `G0`, Sprint 1 tasks `WG-S1-01` through `WG-S1-07` and `WG-S1-09`, and Sprint 2 tasks `WG-S2-01` through `WG-S2-08` are Done (`2026-12-11` approval). Gates `G1`–`G7` remain open.
+All Sprint 0 tasks, Gate `G0`, Sprint 1 tasks `WG-S1-01` through `WG-S1-07` and `WG-S1-09`, and Sprint 2 tasks `WG-S2-01` through `WG-S2-11` plus Gate `G1` are Done (`2026-12-11` approval). Gates `G2`–`G7` remain open.
 
-The [root engineering guide](../AGENT.md) governs Sprint 1 and Sprint 2 work. `WG-S1-01`–`WG-S1-07`, `WG-S1-09`, and `WG-S2-01`–`WG-S2-06` are approved Done (`2026-12-11`); `WG-S1-08` overrides are approved with hosted GitHub PR check and branch protection pending. `WG-S2-07` and `WG-S2-08` are in Review.
+The [root engineering guide](../AGENT.md) governs all development work. `WG-S1-01`–`WG-S1-07`, `WG-S1-09`, and `WG-S2-01`–`WG-S2-11` (Gate `G1`) are approved Done (`2026-12-11`); `WG-S1-08` overrides are approved with hosted GitHub PR check and branch protection pending. Sprint 3 (`WG-S3-01`) is next.

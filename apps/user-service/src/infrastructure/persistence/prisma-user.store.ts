@@ -126,6 +126,7 @@ export class PrismaUserStore implements UserStorePort {
             correlationId: input.correlationId,
             payloadJson: {
               userId: created.id,
+              actorUserId: input.actorUserId ?? null,
               status: created.status,
               authzVersion: created.authzVersion,
               version: created.version,
@@ -189,6 +190,7 @@ export class PrismaUserStore implements UserStorePort {
           correlationId: input.correlationId,
           payloadJson: {
             userId: fresh.id,
+            actorUserId: input.actorUserId ?? fresh.id,
             status: fresh.status,
             authzVersion: fresh.authzVersion,
             version: fresh.version,
@@ -235,9 +237,33 @@ export class PrismaUserStore implements UserStorePort {
         throw new UserVersionConflictError();
       }
 
-      return tx.userPreference.findUniqueOrThrow({
+      const freshPrefs = await tx.userPreference.findUniqueOrThrow({
         where: { userId: input.userId },
       });
+
+      await tx.outboxEvent.create({
+        data: {
+          id: randomUUID(),
+          eventId: randomUUID(),
+          aggregateId: freshPrefs.userId,
+          aggregateVersion: freshPrefs.version,
+          eventType: "user.preferences_updated",
+          schemaVersion: 1,
+          eventIdScope: null,
+          correlationId: input.correlationId,
+          payloadJson: {
+            userId: freshPrefs.userId,
+            actorUserId: freshPrefs.userId,
+            locale: freshPrefs.locale,
+            theme: freshPrefs.theme,
+            timezone: freshPrefs.timezone,
+            version: freshPrefs.version,
+          },
+          occurredAt: input.now,
+        },
+      });
+
+      return freshPrefs;
     });
   }
 
@@ -284,6 +310,7 @@ export class PrismaUserStore implements UserStorePort {
           correlationId: input.correlationId,
           payloadJson: {
             userId: fresh.id,
+            actorUserId: input.actorUserId ?? null,
             status: fresh.status,
             authzVersion: fresh.authzVersion,
             version: fresh.version,

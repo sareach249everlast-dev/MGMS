@@ -17,7 +17,8 @@
     "test": "jest"
   },
   "dependencies": {
-    "@wgms/contracts": "workspace:*"
+    "@wgms/contracts": "workspace:*",
+    "amqplib": "^2.4.3"
   },
   "devDependencies": {
     "@types/jest": "^29.5.14",

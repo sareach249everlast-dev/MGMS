@@ -18,6 +18,8 @@
     "@nestjs/core": "^11.1.0",
     "@nestjs/platform-express": "^11.1.0",
     "@prisma/client": "6.19.3",
+    "@wgms/contracts": "workspace:*",
+    "@wgms/observability": "workspace:*",
     "argon2": "0.44.0",
     "jose": "5.10.0",
     "reflect-metadata": "^0.2.2",
