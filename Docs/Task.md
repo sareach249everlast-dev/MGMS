@@ -4,7 +4,7 @@
 **Version:** 1.0 — Gate G0 approved (2026-12-10 — Dim Sareach)  
 **Repository:** `Docs/Task.md`  
 **Baselines:** `Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Design.md`, `Docs/Plan.md` v1.0, `AGENT.md` (root)  
-**Status:** Sprint 0 and Gate `G0` are complete. Sprint 1 is active. `WG-S1-01` through `WG-S1-03` and `WG-S1-05` are Done. `WG-S1-04` and `WG-S1-06` are in Review. `WG-S1-08` is Ready.
+**Status:** Sprint 0 and Gate `G0` are complete. Sprint 1 is active. `WG-S1-01` through `WG-S1-03` and `WG-S1-05` are Done. `WG-S1-04` and `WG-S1-06` are in Review. `WG-S1-08` is in progress.
 
 ## 1. Execution rules
 
@@ -686,8 +686,11 @@ All six baseline documents (`Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Des
 - [ ] **WG-S1-08 — Configure GitHub PR checks, dependency and secret scanning**
   - Priority: P0; dependencies: WG-S1-01 (satisfied), WG-S1-02 (satisfied).
   - Acceptance/evidence: CI runs lint, typecheck, build, tests and scans; failed check blocks merge.
-  - Status: **Ready**.
-  - Tracking: owner Dim Sareach | issue/PR TBD | test evidence TBD | reviewer Dim Sareach.
+  - Status: **In Progress** (2026-12-11). [PR workflow](../.github/workflows/pr-checks.yml) defines the stable check `WGMS verification`. It runs frozen installation, service migrations and isolation verification, formatting, build, lint, typecheck, tests, redacted Gitleaks history scanning and pnpm audit. High or critical advisories fail the check.
+  - Local evidence: Windows, Node 26.15.0, pnpm 12.28.0. Workspace format, build, lint, typecheck and test exited 0. Gitleaks 8.24.2 exited 0 on three commits through `3394978`. The audit exited 1 with two high advisories and one moderate advisory.
+  - Remediation candidate (2026-12-11): Prisma 6.19.3 pins both affected transitive packages. Overrides scoped to `@prisma/config@6.19.3` select `deepmerge-ts@8.0.0` (BSD-3-Clause, Node >=16) and `effect@3.22.1` (MIT). The former crosses a major version and requires review before adoption. Frozen install, format, build, lint, typecheck and tests passed. A registry retry of `pnpm.cmd audit --audit-level high` exited 0. One moderate `glob` advisory remains in the dependency tree.
+  - Compatibility evidence: The patched Prisma CLI deployed every service migration and generated all eleven clients against a fresh PostgreSQL 16 cluster. `node infra/postgres/verify-local.mjs` passed the 22-role isolation checks. Temporary database resources were removed.
+  - Acceptance pending: Dim Sareach to review the overrides and require `WGMS verification` on the protected target branch. Record a hosted PR run and evidence that a failing check blocks merge. Branch `feature/WG-S1-08-pr-checks`, pre-fix commit `22db1ee`, issue/PR TBD.
 
 - [ ] **WG-S1-09 — Document onboarding, environment examples and local smoke test**
   - Priority: P0; dependencies: WG-S1-03, WG-S1-04, WG-S1-06, WG-S1-07, WG-S1-08.
@@ -2566,4 +2569,4 @@ Before coding, read the five documents under Docs and the [root engineering guid
 
 All Sprint 0 tasks, Gate `G0`, and Sprint 1 tasks `WG-S1-01`, `WG-S1-02`, `WG-S1-03`, and `WG-S1-05` are Done (2026-12-10). `WG-S1-04` is in Review on `feature/WG-S1-04-service-databases`. Gates `G1`–`G7` remain open.
 
-The [root engineering guide](../AGENT.md) governs Sprint 1 work. **`WG-S1-08`** is the next Ready task. `WG-S1-04` and `WG-S1-06` await human review.
+The [root engineering guide](../AGENT.md) governs Sprint 1 work. `WG-S1-08` is in progress. `WG-S1-04` and `WG-S1-06` await human review.
