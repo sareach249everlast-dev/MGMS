@@ -4,7 +4,7 @@
 **Version:** 1.0 — Gate G0 approved (2026-12-10 — Dim Sareach)  
 **Repository:** `Docs/Task.md`  
 **Baselines:** `Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Design.md`, `Docs/Plan.md` v1.0, `AGENT.md` (root)  
-**Status:** Sprint 0 and Gate `G0` are complete. `WG-S1-01` through `WG-S1-07`, `WG-S1-09`, and `WG-S2-01` are Done (`2026-12-11` approval); `WG-S1-08` overrides are approved and `WG-S1-08` remains in progress pending PR merges/branch protection evidence. Sprint 2 (`WG-S2-02`) is active.
+**Status:** Sprint 0 and Gate `G0` are complete. `WG-S1-01` through `WG-S1-07`, `WG-S1-09`, `WG-S2-01`, and `WG-S2-02` are Done (`2026-12-11` approval); `WG-S1-08` overrides are approved and `WG-S1-08` remains in progress pending PR merges/branch protection evidence. Sprint 2 (`WG-S2-03`) is active.
 
 ## 1. Execution rules
 
@@ -714,10 +714,12 @@ All six baseline documents (`Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Des
   - Evidence (2026-12-11): Windows, Node `26.15.0`, pnpm `12.28.0`. `@wgms/auth-service` tests passed (`6/6`, verifying `$argon2id$v=19$m=65536,t=3,p=1$`, salted hashes, wrong/non-Argon2id/policy rejections, disabled credentials, optimistic concurrency version conflicts, transparent rehash, and zero plaintext/hash exposure in `SafeCredentialSummary` or logs). Disposable PostgreSQL 16 (`wgms-s201-ci`) run deployed `20261211100000_credential_store` and passed `verify-local.mjs`, `verify-s1-07.mjs`, `verify-s2-01.mjs` (`Credential` persistence + Argon2id verification + `P2002` + version guard), `pnpm.cmd run build`, and `pnpm.cmd run smoke:local` (`exit 0`). Post-edit `pnpm.cmd install --offline --frozen-lockfile`, `format:check`, `lint`, `typecheck`, and `test` exited `0`.
   - Tracking: owner Dim Sareach | branch `feature/WG-S2-01-credential-store` | reviewer Dim Sareach (approved 2026-12-11).
 
-- [ ] **WG-S2-02 — Implement registration policy, email verification and password reset**
-  - Priority: P0; dependencies: WG-S2-01.
+- [x] **WG-S2-02 — Implement registration policy, email verification and password reset**
+  - Priority: P0; dependencies: WG-S2-01 (satisfied).
   - Acceptance/evidence: Expiring single-use reset/verification tokens; enumeration-safe errors; adapter tested before live provider.
-  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+  - Status: **Done — Approved (2026-12-11)** by Dim Sareach. Enforced `D03` admin/invite-only registration policy (`ADMIN_INVITE_ONLY`) in [`env.ts`](../apps/auth-service/src/config/env.ts) and [`AuthAccountController`](../apps/auth-service/src/infrastructure/http/auth-account.controller.ts) (`POST /auth/register` fails closed with `403 FORBIDDEN`). Added `ActionToken` + `ActionTokenPurpose` (`EMAIL_VERIFICATION`, `PASSWORD_RESET`, `INVITE_ACTIVATION`) and migration [`20261211110000_action_tokens`](../apps/auth-service/prisma/migrations/20261211110000_action_tokens/migration.sql), atomic single-use store [`PrismaActionTokenStore`](../apps/auth-service/src/infrastructure/persistence/prisma-action-token.store.ts) (SHA-256 `tokenHash` only), [`AccountLifecycleService`](../apps/auth-service/src/application/accounts/account-lifecycle.service.ts) (enumeration-safe `POST /auth/forgot-password` + `verify-email` + `reset-password` + invite activation), and mail adapters [`SyntheticAuthMailAdapter`](../apps/auth-service/src/infrastructure/mail/synthetic-auth-mail.adapter.ts) / [`ResendAuthMailAdapter`](../apps/auth-service/src/infrastructure/mail/resend-auth-mail.adapter.ts).
+  - Evidence (2026-12-11): Windows, Node `26.15.0`, pnpm `12.28.0`. `@wgms/auth-service` tests passed (`3` suites, `8/8` tests: verified `ResendAuthMailAdapter` against a local `127.0.0.1` HTTP server before live provider calls, `403` disabled public signup, identical `202` forgot-password & identical `400` expired/forged reset errors, concurrent single-use `verify-email`, weak-password `422` preservation, failed-mail rollback, and zero token/email/password exposure in logs). Disposable PostgreSQL 16 (`wgms-s202-ci`) run deployed `20261211110000_action_tokens` and passed `verify-local.mjs`, `verify-s1-07.mjs`, `verify-s2-01.mjs`, `verify-s2-02.mjs` (concurrent single-use `ActionToken` consumption, expiry, `P2002`), `pnpm.cmd run build`, and `pnpm.cmd run smoke:local` (`exit 0`). Post-edit `pnpm.cmd install --offline --frozen-lockfile`, `format:check`, `lint`, `typecheck`, and `test` exited `0`.
+  - Tracking: owner Dim Sareach | branch `feature/WG-S2-02-registration-reset` | reviewer Dim Sareach (approved 2026-12-11).
 
 - [ ] **WG-S2-03 — Implement token issuance, session expiry, rotation and revocation**
   - Priority: P0; dependencies: WG-S2-01.
@@ -2573,6 +2575,6 @@ Before coding, read the five documents under Docs and the [root engineering guid
 
 ## 11. Status and approval
 
-All Sprint 0 tasks, Gate `G0`, Sprint 1 tasks `WG-S1-01` through `WG-S1-07` and `WG-S1-09`, and Sprint 2 task `WG-S2-01` are Done (`2026-12-11` approval). Gates `G1`–`G7` remain open.
+All Sprint 0 tasks, Gate `G0`, Sprint 1 tasks `WG-S1-01` through `WG-S1-07` and `WG-S1-09`, and Sprint 2 tasks `WG-S2-01` and `WG-S2-02` are Done (`2026-12-11` approval). Gates `G1`–`G7` remain open.
 
-The [root engineering guide](../AGENT.md) governs Sprint 1 and Sprint 2 work. `WG-S1-01`–`WG-S1-07`, `WG-S1-09`, and `WG-S2-01` are approved Done (`2026-12-11`); `WG-S1-08` overrides are approved with hosted GitHub PR check and branch protection pending. `WG-S2-02` is in progress.
+The [root engineering guide](../AGENT.md) governs Sprint 1 and Sprint 2 work. `WG-S1-01`–`WG-S1-07`, `WG-S1-09`, `WG-S2-01`, and `WG-S2-02` are approved Done (`2026-12-11`); `WG-S1-08` overrides are approved with hosted GitHub PR check and branch protection pending. `WG-S2-03` is in progress.

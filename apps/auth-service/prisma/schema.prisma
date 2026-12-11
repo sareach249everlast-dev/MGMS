@@ -20,3 +20,22 @@ model Credential {
 
   @@index([disabledAt])
 }
+
+enum ActionTokenPurpose {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+  INVITE_ACTIVATION
+}
+
+model ActionToken {
+  id         String             @id @default(uuid()) @db.Uuid
+  userId     String             @db.Uuid
+  purpose    ActionTokenPurpose
+  tokenHash  String             @unique
+  expiresAt  DateTime           @db.Timestamptz(3)
+  consumedAt DateTime?          @db.Timestamptz(3)
+  createdAt  DateTime           @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, purpose, consumedAt])
+  @@index([expiresAt])
+}
