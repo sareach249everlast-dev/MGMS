@@ -22,6 +22,7 @@ export interface AccountIdentity {
   readonly userId: string;
   readonly emailNormalized: string;
   readonly isActive: boolean;
+  readonly authzVersion?: number;
 }
 
 export class RegistrationDisabledError extends Error {

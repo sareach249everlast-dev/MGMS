@@ -33,4 +33,5 @@ export interface ActionTokenStorePort {
 
 export interface AccountLookupPort {
   findByEmailNormalized(emailNormalized: string): Promise<AccountIdentity | null>;
+  findByUserId?(userId: string): Promise<AccountIdentity | null>;
 }

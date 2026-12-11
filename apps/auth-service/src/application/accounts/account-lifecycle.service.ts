@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from "@nestjs/common";
+import { Inject, Injectable, Logger, Optional } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { SERVICE_ENV_TOKEN, type ServiceEnv } from "../../config/env.js";
 import {
@@ -11,6 +11,10 @@ import {
   AUTH_MAIL_ADAPTER_PORT,
   type AuthMailAdapterPort,
 } from "../../domain/mail/auth-mail-adapter.port.js";
+import {
+  SESSION_STORE_PORT,
+  type SessionStorePort,
+} from "../../domain/sessions/session-store.port.js";
 import {
   ACCOUNT_LOOKUP_PORT,
   ACTION_TOKEN_STORE_PORT,
@@ -77,6 +81,7 @@ export class AccountLifecycleService {
     @Inject(AUTH_MAIL_ADAPTER_PORT) private readonly mailAdapter: AuthMailAdapterPort,
     @Inject(ACCOUNT_LOOKUP_PORT) private readonly accountLookup: AccountLookupPort,
     @Inject(CredentialService) private readonly credentialService: CredentialService,
+    @Optional() @Inject(SESSION_STORE_PORT) private readonly sessionStore?: SessionStorePort,
   ) {}
 
   attemptPublicSignup(): never {
@@ -378,6 +383,9 @@ export class AccountLifecycleService {
       newPassword: input.newPassword,
       expectedVersion: credential.version,
     });
+    if (this.sessionStore) {
+      await this.sessionStore.revokeAllUserSessions(credential.userId, new Date());
+    }
 
     this.logger.log(
       `Reset credential via action token ${JSON.stringify({

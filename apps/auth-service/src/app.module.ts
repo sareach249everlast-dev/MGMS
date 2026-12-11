@@ -1,12 +1,17 @@
 import { Module } from "@nestjs/common";
 import { AccountLifecycleService } from "./application/accounts/account-lifecycle.service.js";
 import { CredentialService } from "./application/credentials/credential.service.js";
+import { TokenSessionService } from "./application/sessions/token-session.service.js";
 import { parseServiceEnv, type ServiceEnv, SERVICE_ENV_TOKEN } from "./config/env.js";
 import {
   CREDENTIAL_STORE_PORT,
   PASSWORD_HASHER_PORT,
 } from "./domain/credentials/credential-store.port.js";
 import { AUTH_MAIL_ADAPTER_PORT } from "./domain/mail/auth-mail-adapter.port.js";
+import {
+  ACCESS_TOKEN_ISSUER_PORT,
+  SESSION_STORE_PORT,
+} from "./domain/sessions/session-store.port.js";
 import {
   ACCOUNT_LOOKUP_PORT,
   ACTION_TOKEN_STORE_PORT,
@@ -15,14 +20,20 @@ import { HealthController } from "./health/health.controller.js";
 import { Argon2PasswordHasher } from "./infrastructure/credentials/argon2-password.hasher.js";
 import { UnconfiguredAccountLookupAdapter } from "./infrastructure/directory/unconfigured-account-lookup.adapter.js";
 import { AuthAccountController } from "./infrastructure/http/auth-account.controller.js";
+import {
+  AuthSessionController,
+  JwksController,
+} from "./infrastructure/http/auth-session.controller.js";
 import { ResendAuthMailAdapter } from "./infrastructure/mail/resend-auth-mail.adapter.js";
 import { SyntheticAuthMailAdapter } from "./infrastructure/mail/synthetic-auth-mail.adapter.js";
 import { PrismaActionTokenStore } from "./infrastructure/persistence/prisma-action-token.store.js";
 import { PrismaCredentialStore } from "./infrastructure/persistence/prisma-credential.store.js";
+import { PrismaSessionStore } from "./infrastructure/persistence/prisma-session.store.js";
 import { AuthPrismaService } from "./infrastructure/persistence/prisma.service.js";
+import { EdDsaTokenService } from "./infrastructure/tokens/eddsa-token.service.js";
 
 @Module({
-  controllers: [HealthController, AuthAccountController],
+  controllers: [HealthController, AuthAccountController, AuthSessionController, JwksController],
   providers: [
     {
       provide: SERVICE_ENV_TOKEN,
@@ -32,6 +43,8 @@ import { AuthPrismaService } from "./infrastructure/persistence/prisma.service.j
     Argon2PasswordHasher,
     PrismaCredentialStore,
     PrismaActionTokenStore,
+    PrismaSessionStore,
+    EdDsaTokenService,
     SyntheticAuthMailAdapter,
     ResendAuthMailAdapter,
     UnconfiguredAccountLookupAdapter,
@@ -48,6 +61,14 @@ import { AuthPrismaService } from "./infrastructure/persistence/prisma.service.j
       useExisting: PrismaActionTokenStore,
     },
     {
+      provide: SESSION_STORE_PORT,
+      useExisting: PrismaSessionStore,
+    },
+    {
+      provide: ACCESS_TOKEN_ISSUER_PORT,
+      useExisting: EdDsaTokenService,
+    },
+    {
       provide: ACCOUNT_LOOKUP_PORT,
       useExisting: UnconfiguredAccountLookupAdapter,
     },
@@ -62,7 +83,8 @@ import { AuthPrismaService } from "./infrastructure/persistence/prisma.service.j
     },
     CredentialService,
     AccountLifecycleService,
+    TokenSessionService,
   ],
-  exports: [CredentialService, AccountLifecycleService],
+  exports: [CredentialService, AccountLifecycleService, TokenSessionService],
 })
 export class AppModule {}

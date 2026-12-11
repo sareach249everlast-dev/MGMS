@@ -16,6 +16,12 @@ const serviceEnvSchema = z.object({
   RESEND_API_KEY: z.string().min(1).optional(),
   EMAIL_FROM: z.string().email().default("noreply@example.test"),
   RESEND_API_BASE_URL: z.string().url().default("https://api.resend.com"),
+  JWT_ISSUER: z.string().url().default("http://localhost:4001"),
+  JWT_AUDIENCE: z.string().min(1).default("wgms-api"),
+  ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(900).default(600),
+  REFRESH_TOKEN_TTL_SECONDS: z.coerce.number().int().min(300).max(2_592_000).default(604_800),
+  JWT_SIGNING_PRIVATE_KEY_PEM: z.string().min(1).optional(),
+  JWT_PREVIOUS_PUBLIC_KEY_PEM: z.string().min(1).optional(),
 });
 
 export type ServiceEnv = z.infer<typeof serviceEnvSchema>;
@@ -44,12 +50,21 @@ export function parseServiceEnv(
     RESEND_API_KEY: rawEnv.RESEND_API_KEY || undefined,
     EMAIL_FROM: rawEnv.EMAIL_FROM || undefined,
     RESEND_API_BASE_URL: rawEnv.RESEND_API_BASE_URL || undefined,
+    JWT_ISSUER: rawEnv.JWT_ISSUER || undefined,
+    JWT_AUDIENCE: rawEnv.JWT_AUDIENCE || undefined,
+    ACCESS_TOKEN_TTL_SECONDS: rawEnv.ACCESS_TOKEN_TTL_SECONDS || undefined,
+    REFRESH_TOKEN_TTL_SECONDS: rawEnv.REFRESH_TOKEN_TTL_SECONDS || undefined,
+    JWT_SIGNING_PRIVATE_KEY_PEM: rawEnv.JWT_SIGNING_PRIVATE_KEY_PEM || undefined,
+    JWT_PREVIOUS_PUBLIC_KEY_PEM: rawEnv.JWT_PREVIOUS_PUBLIC_KEY_PEM || undefined,
   });
   if (!parsed.success) {
     throw new Error("Invalid environment configuration for auth-service");
   }
   if (parsed.data.NODE_ENV === "production" && !parsed.data.DATABASE_URL) {
     throw new Error("DATABASE_URL is required in production for auth-service");
+  }
+  if (parsed.data.NODE_ENV === "production" && !parsed.data.JWT_SIGNING_PRIVATE_KEY_PEM) {
+    throw new Error("JWT_SIGNING_PRIVATE_KEY_PEM is required in production for auth-service");
   }
   if (parsed.data.MAIL_PROVIDER === "resend" && !parsed.data.RESEND_API_KEY) {
     throw new Error("RESEND_API_KEY is required when MAIL_PROVIDER=resend");

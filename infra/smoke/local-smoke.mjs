@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -208,12 +208,16 @@ async function main() {
   // Ephemeral in-memory credentials for smoke verification only; never logged.
   const monitorToken = randomBytes(32).toString("hex");
   const authSecret = randomBytes(32).toString("hex");
+  const { privateKey: authPrivateKey } = generateKeyPairSync("ed25519");
+  const authSigningKeyPem = authPrivateKey.export({ type: "pkcs8", format: "pem" }).toString();
   const spawned = [];
 
   try {
     // 1. Start all 11 domain microservices in production mode using runtime DB URLs.
     for (const cfg of serviceConfigs) {
       const port = servicePorts.get(cfg.service);
+      const extraEnv =
+        cfg.service === "auth" ? { JWT_SIGNING_PRIVATE_KEY_PEM: authSigningKeyPem } : {};
       const proc = startProcess(`${cfg.service}-service`, process.execPath, [cfg.entry], cfg.dir, {
         NODE_ENV: "production",
         HOST: "127.0.0.1",
@@ -221,6 +225,7 @@ async function main() {
         SERVICE_NAME: `${cfg.service}-service`,
         LOG_LEVEL: "warn",
         [cfg.dbKey]: cfg.dbUrl,
+        ...extraEnv,
       });
       spawned.push(proc);
     }
@@ -245,8 +250,19 @@ async function main() {
       }),
     );
 
-    // 2. Start API gateway wired to the local auth-service smoke instance.
     const authPort = servicePorts.get("auth");
+    const jwksProbe = await fetchJson(`http://127.0.0.1:${authPort}/.well-known/jwks.json`);
+    if (
+      jwksProbe.response.status !== 200 ||
+      !Array.isArray(jwksProbe.json?.keys) ||
+      jwksProbe.json.keys.length === 0 ||
+      jwksProbe.json.keys[0]?.alg !== "EdDSA" ||
+      "d" in (jwksProbe.json.keys[0] ?? {})
+    ) {
+      throw new Error(`auth-service JWKS probe failed: status=${jwksProbe.response.status}`);
+    }
+
+    // 2. Start API gateway wired to the local auth-service smoke instance.
     const gatewayProc = startProcess(
       "gateway",
       process.execPath,

@@ -4,7 +4,7 @@
 **Version:** 1.0 — Gate G0 approved (2026-12-10 — Dim Sareach)  
 **Repository:** `Docs/Task.md`  
 **Baselines:** `Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Design.md`, `Docs/Plan.md` v1.0, `AGENT.md` (root)  
-**Status:** Sprint 0 and Gate `G0` are complete. `WG-S1-01` through `WG-S1-07`, `WG-S1-09`, `WG-S2-01`, and `WG-S2-02` are Done (`2026-12-11` approval); `WG-S1-08` overrides are approved and `WG-S1-08` remains in progress pending PR merges/branch protection evidence. Sprint 2 (`WG-S2-03`) is active.
+**Status:** Sprint 0 and Gate `G0` are complete. `WG-S1-01` through `WG-S1-07`, `WG-S1-09`, and `WG-S2-01` through `WG-S2-03` are Done (`2026-12-11` approval); `WG-S1-08` overrides are approved and `WG-S1-08` remains in progress pending PR merges/branch protection evidence. Sprint 2 (`WG-S2-04`) is active.
 
 ## 1. Execution rules
 
@@ -721,10 +721,12 @@ All six baseline documents (`Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Des
   - Evidence (2026-12-11): Windows, Node `26.15.0`, pnpm `12.28.0`. `@wgms/auth-service` tests passed (`3` suites, `8/8` tests: verified `ResendAuthMailAdapter` against a local `127.0.0.1` HTTP server before live provider calls, `403` disabled public signup, identical `202` forgot-password & identical `400` expired/forged reset errors, concurrent single-use `verify-email`, weak-password `422` preservation, failed-mail rollback, and zero token/email/password exposure in logs). Disposable PostgreSQL 16 (`wgms-s202-ci`) run deployed `20261211110000_action_tokens` and passed `verify-local.mjs`, `verify-s1-07.mjs`, `verify-s2-01.mjs`, `verify-s2-02.mjs` (concurrent single-use `ActionToken` consumption, expiry, `P2002`), `pnpm.cmd run build`, and `pnpm.cmd run smoke:local` (`exit 0`). Post-edit `pnpm.cmd install --offline --frozen-lockfile`, `format:check`, `lint`, `typecheck`, and `test` exited `0`.
   - Tracking: owner Dim Sareach | branch `feature/WG-S2-02-registration-reset` | reviewer Dim Sareach (approved 2026-12-11).
 
-- [ ] **WG-S2-03 — Implement token issuance, session expiry, rotation and revocation**
-  - Priority: P0; dependencies: WG-S2-01.
+- [x] **WG-S2-03 — Implement token issuance, session expiry, rotation and revocation**
+  - Priority: P0; dependencies: WG-S2-01 (satisfied).
   - Acceptance/evidence: JWT claims validated; revoked/expired sessions fail under approved contract; replay tested.
-  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+  - Status: **Done — Approved (2026-12-11)** by Dim Sareach. Installed `jose@5.10.0` (MIT, `pnpm audit --audit-level high` exited `0`) in `@wgms/auth-service`. Added `Session` Prisma model (`userId`, `refreshTokenHash` UQ, `familyId`, `generation`, `expiresAt`, `revokedAt`, `rotatedFromId`) and migration [`20261211120000_sessions_and_revocation`](../apps/auth-service/prisma/migrations/20261211120000_sessions_and_revocation/migration.sql), [`EdDsaTokenService`](../apps/auth-service/src/infrastructure/tokens/eddsa-token.service.ts) (EdDSA/`Ed25519` JWT `10m` access / `7d` refresh TTLs, PII-free claims `{ sub, iss, aud, exp, iat, jti, sid, authzVersion }`, overlap key support, `/.well-known/jwks.json`), [`PrismaSessionStore`](../apps/auth-service/src/infrastructure/persistence/prisma-session.store.ts), [`TokenSessionService`](../apps/auth-service/src/application/sessions/token-session.service.ts), [`AuthSessionController`](../apps/auth-service/src/infrastructure/http/auth-session.controller.ts) (`POST /auth/login`, `/auth/refresh`, `/auth/logout`, `GET /auth/sessions`, `DELETE /auth/sessions/:sessionId`), password-reset session revocation hook in [`AccountLifecycleService`](../apps/auth-service/src/application/accounts/account-lifecycle.service.ts), and `/.well-known/jwks.json` validation in [`local-smoke.mjs`](../infra/smoke/local-smoke.mjs).
+  - Evidence (2026-12-11): Windows, Node `26.15.0`, pnpm `12.28.0`. `@wgms/auth-service` Jest suites passed (`4` suites, `10/10` tests: EdDSA/JWKS overlap verification, rejection of forged/expired tokens and PII claims, enumeration-safe login `401`, atomic generation-2 refresh rotation, generation-1 replay triggering `401 REFRESH_TOKEN_REUSE_DETECTED` and family revocation, logout/session-revocation `401`, stale `authzVersion` `401`, cross-user `DELETE` `404`, and zero token/password exposure in logs). Disposable PostgreSQL 16 (`wgms-s203-ci`) run deployed `20261211120000_sessions_and_revocation` and passed `verify-local.mjs`, `verify-s1-07.mjs`, `verify-s2-01.mjs`, `verify-s2-02.mjs`, `verify-s2-03.mjs` (atomic rotation + replay family revocation), `pnpm.cmd run build`, and `pnpm.cmd run smoke:local` (`exit 0`). Post-edit `pnpm.cmd install --offline --frozen-lockfile`, `format:check`, `lint`, `typecheck`, and `test` exited `0`.
+  - Tracking: owner Dim Sareach | branch `feature/WG-S2-03-jwt-session-rotation` | reviewer Dim Sareach (approved 2026-12-11).
 
 - [ ] **WG-S2-04 — Implement User service profiles and activation/deactivation**
   - Priority: P0; dependencies: WG-S2-01.
@@ -2575,6 +2577,6 @@ Before coding, read the five documents under Docs and the [root engineering guid
 
 ## 11. Status and approval
 
-All Sprint 0 tasks, Gate `G0`, Sprint 1 tasks `WG-S1-01` through `WG-S1-07` and `WG-S1-09`, and Sprint 2 tasks `WG-S2-01` and `WG-S2-02` are Done (`2026-12-11` approval). Gates `G1`–`G7` remain open.
+All Sprint 0 tasks, Gate `G0`, Sprint 1 tasks `WG-S1-01` through `WG-S1-07` and `WG-S1-09`, and Sprint 2 tasks `WG-S2-01` through `WG-S2-03` are Done (`2026-12-11` approval). Gates `G1`–`G7` remain open.
 
-The [root engineering guide](../AGENT.md) governs Sprint 1 and Sprint 2 work. `WG-S1-01`–`WG-S1-07`, `WG-S1-09`, `WG-S2-01`, and `WG-S2-02` are approved Done (`2026-12-11`); `WG-S1-08` overrides are approved with hosted GitHub PR check and branch protection pending. `WG-S2-03` is in progress.
+The [root engineering guide](../AGENT.md) governs Sprint 1 and Sprint 2 work. `WG-S1-01`–`WG-S1-07`, `WG-S1-09`, and `WG-S2-01`–`WG-S2-03` are approved Done (`2026-12-11`); `WG-S1-08` overrides are approved with hosted GitHub PR check and branch protection pending. `WG-S2-04` is in progress.
