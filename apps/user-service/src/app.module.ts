@@ -1,18 +1,34 @@
 import { Module } from "@nestjs/common";
+import { RbacService } from "./application/rbac/rbac.service.js";
 import { UserManagementService } from "./application/users/user-management.service.js";
 import { parseServiceEnv, SERVICE_ENV_TOKEN } from "./config/env.js";
+import { RBAC_STORE_PORT } from "./domain/rbac/rbac-store.port.js";
 import { USER_STORE_PORT } from "./domain/users/user-store.port.js";
 import { HealthController } from "./health/health.controller.js";
+import {
+  EventAssignmentsController,
+  InternalRbacController,
+  RolesController,
+} from "./infrastructure/http/rbac.controllers.js";
 import {
   InternalUsersController,
   MeController,
   UsersController,
 } from "./infrastructure/http/user.controllers.js";
+import { PrismaRbacStore } from "./infrastructure/persistence/prisma-rbac.store.js";
 import { PrismaUserStore } from "./infrastructure/persistence/prisma-user.store.js";
 import { UserPrismaService } from "./infrastructure/persistence/prisma.service.js";
 
 @Module({
-  controllers: [HealthController, MeController, UsersController, InternalUsersController],
+  controllers: [
+    HealthController,
+    MeController,
+    UsersController,
+    InternalUsersController,
+    RolesController,
+    EventAssignmentsController,
+    InternalRbacController,
+  ],
   providers: [
     {
       provide: SERVICE_ENV_TOKEN,
@@ -20,12 +36,18 @@ import { UserPrismaService } from "./infrastructure/persistence/prisma.service.j
     },
     UserPrismaService,
     PrismaUserStore,
+    PrismaRbacStore,
     {
       provide: USER_STORE_PORT,
       useExisting: PrismaUserStore,
     },
+    {
+      provide: RBAC_STORE_PORT,
+      useExisting: PrismaRbacStore,
+    },
     UserManagementService,
+    RbacService,
   ],
-  exports: [UserManagementService],
+  exports: [UserManagementService, RbacService],
 })
 export class AppModule {}

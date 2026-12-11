@@ -4,7 +4,7 @@
 **Version:** 1.0 — Gate G0 approved (2026-12-10 — Dim Sareach)  
 **Repository:** `Docs/Task.md`  
 **Baselines:** `Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Design.md`, `Docs/Plan.md` v1.0, `AGENT.md` (root)  
-**Status:** Sprint 0 and Gate `G0` are complete. `WG-S1-01` through `WG-S1-07`, `WG-S1-09`, and `WG-S2-01` through `WG-S2-04` are Done (`2026-12-11` approval); `WG-S1-08` overrides are approved and `WG-S1-08` remains in progress pending PR merges/branch protection evidence. Sprint 2 (`WG-S2-05`) is active.
+**Status:** Sprint 0 and Gate `G0` are complete. `WG-S1-01` through `WG-S1-07`, `WG-S1-09`, and `WG-S2-01` through `WG-S2-05` are Done (`2026-12-11` approval); `WG-S1-08` overrides are approved and `WG-S1-08` remains in progress pending PR merges/branch protection evidence. Sprint 2 (`WG-S2-06`) is active.
 
 ## 1. Execution rules
 
@@ -735,10 +735,12 @@ All six baseline documents (`Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Des
   - Evidence (2026-12-11): Windows, Node `26.15.0`, pnpm `12.28.0`. `@wgms/user-service` (`2` suites, `4/4` tests) and `@wgms/auth-service` (`5` suites, `11/11` tests) passed: verified field validation (`Asia/Phnom_Penh` default, invalid timezone/control-char/unexpected-field `422`), deny-by-default (`401`/`403`/hidden `404`), `409` duplicate/stale-version conflicts, self-deactivation block (`422`), immediate `/me` `401` lockout + `authzVersion` increment upon deactivation, reactivation restore, `HttpUserAccountLookupAdapter` live HTTP status/fail-closed `503` checks, and transactional `OutboxEvent` emission. Disposable PostgreSQL 16 (`wgms-s204-ci`) run deployed `20261211130000_user_profiles` and passed `verify-local.mjs`, `verify-s1-07.mjs`, `verify-s2-01.mjs`–`verify-s2-04.mjs`, `pnpm.cmd run build`, and `pnpm.cmd run smoke:local` (`exit 0`). Post-edit `pnpm.cmd install --offline --frozen-lockfile`, `format:check`, `lint`, `typecheck`, and `test` exited `0`.
   - Tracking: owner Dim Sareach | branch `feature/WG-S2-04-user-profiles` | reviewer Dim Sareach (approved 2026-12-11).
 
-- [ ] **WG-S2-05 — Implement role/permission catalogue and delegated assignments**
-  - Priority: P0; dependencies: WG-S2-04.
+- [x] **WG-S2-05 — Implement role/permission catalogue and delegated assignments**
+  - Priority: P0; dependencies: WG-S2-04 (satisfied).
   - Acceptance/evidence: Permission changes enforce delegation ceiling; no role escalation; audit emitted.
-  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+  - Status: **Done — Approved (2026-12-11)** by Dim Sareach. Added `RoleScope` (`PLATFORM`, `EVENT`), `EventAssignmentStatus` (`ACTIVE`, `REVOKED`), `Role`, `Permission`, `RolePermission`, `PlatformRole`, and `EventAssignment` models to [`apps/user-service/prisma/schema.prisma`](../apps/user-service/prisma/schema.prisma) and created [`20261211140000_rbac_catalogue_assignments/migration.sql`](../apps/user-service/prisma/migrations/20261211140000_rbac_catalogue_assignments/migration.sql) with idempotent canonical `Design.md` §7.2 seed data (`PLATFORM_ADMIN` excluding private event permissions per `D03`, `OWNER`, `EVENT_ADMIN`, `COLLECTOR`, `VIEWER`, and 34 scoped permissions). Added [`rbac.entity.ts`](../apps/user-service/src/domain/rbac/rbac.entity.ts), [`PrismaRbacStore`](../apps/user-service/src/infrastructure/persistence/prisma-rbac.store.ts), [`RbacService`](../apps/user-service/src/application/rbac/rbac.service.ts) (authoritative DB role resolution, strict delegation ceiling checks, scope separation, immutable system roles, transactional `authzVersion` increments, and `rbac.*` `OutboxEvent` emission), [`RolesController` / `EventAssignmentsController` / `InternalRbacController`](../apps/user-service/src/infrastructure/http/rbac.controllers.ts), and [`verify-s2-05.mjs`](../infra/postgres/verify-s2-05.mjs).
+  - Evidence (2026-12-11): Windows, Node `26.15.0`, pnpm `12.28.0`. `@wgms/user-service` Jest suites passed (`3` suites, `5/5` tests: verified `403` delegation ceiling blocks on custom role escalation and `EVENT_ADMIN` attempting to assign `OWNER` or `PLATFORM_ADMIN`, `422` cross-scope permission rejection, `403` system role immutability, `D03` isolation blocking `PLATFORM_ADMIN` from event assignments, cross-event `403` isolation, `authzVersion` increment & immediate revocation on assignment `DELETE`, and `rbac.*` outbox audit emission). Disposable PostgreSQL 16 (`wgms-s205-ci`) run deployed `20261211140000_rbac_catalogue_assignments` and passed `verify-local.mjs`, `verify-s1-07.mjs`, `verify-s2-01.mjs`–`verify-s2-05.mjs`, `pnpm.cmd run build`, and `pnpm.cmd run smoke:local` (`exit 0`). Post-edit `pnpm.cmd install --offline --frozen-lockfile`, `format:check`, `lint`, `typecheck`, and `test` exited `0`.
+  - Tracking: owner Dim Sareach | branch `feature/WG-S2-05-rbac-assignments` | reviewer Dim Sareach (approved 2026-12-11).
 
 - [ ] **WG-S2-06 — Implement gateway and service authorization guards**
   - Priority: P0; dependencies: WG-S2-03, WG-S2-05.
@@ -2579,6 +2581,6 @@ Before coding, read the five documents under Docs and the [root engineering guid
 
 ## 11. Status and approval
 
-All Sprint 0 tasks, Gate `G0`, Sprint 1 tasks `WG-S1-01` through `WG-S1-07` and `WG-S1-09`, and Sprint 2 tasks `WG-S2-01` through `WG-S2-04` are Done (`2026-12-11` approval). Gates `G1`–`G7` remain open.
+All Sprint 0 tasks, Gate `G0`, Sprint 1 tasks `WG-S1-01` through `WG-S1-07` and `WG-S1-09`, and Sprint 2 tasks `WG-S2-01` through `WG-S2-05` are Done (`2026-12-11` approval). Gates `G1`–`G7` remain open.
 
-The [root engineering guide](../AGENT.md) governs Sprint 1 and Sprint 2 work. `WG-S1-01`–`WG-S1-07`, `WG-S1-09`, and `WG-S2-01`–`WG-S2-04` are approved Done (`2026-12-11`); `WG-S1-08` overrides are approved with hosted GitHub PR check and branch protection pending. `WG-S2-05` is in progress.
+The [root engineering guide](../AGENT.md) governs Sprint 1 and Sprint 2 work. `WG-S1-01`–`WG-S1-07`, `WG-S1-09`, and `WG-S2-01`–`WG-S2-05` are approved Done (`2026-12-11`); `WG-S1-08` overrides are approved with hosted GitHub PR check and branch protection pending. `WG-S2-06` is in progress.

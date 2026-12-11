@@ -14,21 +14,103 @@ enum UserStatus {
   DISABLED
 }
 
+enum RoleScope {
+  PLATFORM
+  EVENT
+}
+
+enum EventAssignmentStatus {
+  ACTIVE
+  REVOKED
+}
+
 model User {
-  id                 String          @id @default(uuid()) @db.Uuid
-  emailNormalized    String          @unique
+  id                 String            @id @default(uuid()) @db.Uuid
+  emailNormalized    String            @unique
   displayName        String
   phone              String?
-  status             UserStatus      @default(ACTIVE)
-  authzVersion       Int             @default(1)
-  version            Int             @default(1)
-  deactivatedAt      DateTime?       @db.Timestamptz(3)
+  status             UserStatus        @default(ACTIVE)
+  authzVersion       Int               @default(1)
+  version            Int               @default(1)
+  deactivatedAt      DateTime?         @db.Timestamptz(3)
   deactivationReason String?
-  createdAt          DateTime        @default(now()) @db.Timestamptz(3)
-  updatedAt          DateTime        @updatedAt @db.Timestamptz(3)
+  createdAt          DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime          @updatedAt @db.Timestamptz(3)
   preferences        UserPreference?
+  platformRoles      PlatformRole[]
+  eventAssignments   EventAssignment[]
 
   @@index([status, createdAt, id])
+}
+
+model Role {
+  id               String            @id @default(uuid()) @db.Uuid
+  scope            RoleScope
+  name             String
+  description      String
+  isSystem         Boolean           @default(false)
+  version          Int               @default(1)
+  createdAt        DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime          @updatedAt @db.Timestamptz(3)
+  permissions      RolePermission[]
+  platformRoles    PlatformRole[]
+  eventAssignments EventAssignment[]
+
+  @@unique([scope, name])
+}
+
+model Permission {
+  id              String           @id @default(uuid()) @db.Uuid
+  code            String           @unique
+  scope           RoleScope
+  description     String
+  createdAt       DateTime         @default(now()) @db.Timestamptz(3)
+  rolePermissions RolePermission[]
+
+  @@index([scope])
+}
+
+model RolePermission {
+  id           String     @id @default(uuid()) @db.Uuid
+  roleId       String     @db.Uuid
+  permissionId String     @db.Uuid
+  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+}
+
+model PlatformRole {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String   @db.Uuid
+  roleId       String   @db.Uuid
+  assignedById String?  @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role         Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+}
+
+model EventAssignment {
+  id               String                @id @default(uuid()) @db.Uuid
+  eventId          String                @db.Uuid
+  userId           String                @db.Uuid
+  roleId           String                @db.Uuid
+  status           EventAssignmentStatus @default(ACTIVE)
+  assignedById     String?               @db.Uuid
+  revokedAt        DateTime?             @db.Timestamptz(3)
+  revocationReason String?
+  version          Int                   @default(1)
+  createdAt        DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime              @updatedAt @db.Timestamptz(3)
+  user             User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role             Role                  @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@unique([eventId, userId, roleId])
+  @@index([userId, status])
+  @@index([eventId, status])
 }
 
 model UserPreference {
