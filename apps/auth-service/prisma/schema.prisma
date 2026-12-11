@@ -7,3 +7,16 @@ datasource db {
   provider = "postgresql"
   url      = env("AUTH_DATABASE_URL")
 }
+
+model Credential {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @unique @db.Uuid
+  passwordHash String
+  verifiedAt   DateTime? @db.Timestamptz(3)
+  disabledAt   DateTime? @db.Timestamptz(3)
+  version      Int       @default(1)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+
+  @@index([disabledAt])
+}

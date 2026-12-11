@@ -4,7 +4,7 @@
 **Version:** 1.0 — Gate G0 approved (2026-12-10 — Dim Sareach)  
 **Repository:** `Docs/Task.md`  
 **Baselines:** `Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Design.md`, `Docs/Plan.md` v1.0, `AGENT.md` (root)  
-**Status:** Sprint 0 and Gate `G0` are complete. Sprint 1 is active. `WG-S1-01` through `WG-S1-07` and `WG-S1-09` are Done (approved 2026-12-11 by Dim Sareach). `WG-S1-08` overrides are approved and `WG-S1-08` remains in progress awaiting a hosted GitHub PR run and branch protection enforcement.
+**Status:** Sprint 0 and Gate `G0` are complete. `WG-S1-01` through `WG-S1-07`, `WG-S1-09`, and `WG-S2-01` are Done (`2026-12-11` approval); `WG-S1-08` overrides are approved and `WG-S1-08` remains in progress pending PR merges/branch protection evidence. Sprint 2 (`WG-S2-02`) is active.
 
 ## 1. Execution rules
 
@@ -707,10 +707,12 @@ All six baseline documents (`Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Des
 **Inherited traceability:** FR-01,02,21,23; AC-M01,02,21,23
 **Sprint prerequisites:** WG-S1-09
 
-- [ ] **WG-S2-01 — Implement credential store and password hashing**
-  - Priority: P0; dependencies: sprint prerequisites.
+- [x] **WG-S2-01 — Implement credential store and password hashing**
+  - Priority: P0; dependencies: sprint prerequisites (`WG-S1-09` Done; PR #2/#3 open on GitHub with passing `WGMS verification`).
   - Acceptance/evidence: Argon2id credential verification tested; no plaintext password persisted or logged.
-  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+  - Status: **Done — Approved (2026-12-11)** by Dim Sareach. Installed `argon2@0.44.0` (MIT, `allowBuilds` enabled) in `@wgms/auth-service` (`pnpm audit --audit-level high` exited `0`). Added service-owned `Credential` Prisma model (`userId` UQ, `passwordHash`, `verifiedAt`, `disabledAt`, `version`) and migration [`20261211100000_credential_store`](../apps/auth-service/prisma/migrations/20261211100000_credential_store/migration.sql), [`password-policy.ts`](../apps/auth-service/src/domain/credentials/password-policy.ts) (`12`–`128` chars, `ADR-002` Argon2id `64 MiB`/`t=3`/`p=1`), [`Argon2PasswordHasher`](../apps/auth-service/src/infrastructure/credentials/argon2-password.hasher.ts) (`$argon2id$` algorithm enforcement + constant-work missing-user dummy verification), [`AuthPrismaService`](../apps/auth-service/src/infrastructure/persistence/prisma.service.ts), [`PrismaCredentialStore`](../apps/auth-service/src/infrastructure/persistence/prisma-credential.store.ts), [`CredentialService`](../apps/auth-service/src/application/credentials/credential.service.ts), and [PostgreSQL `WG-S2-01` verification](../infra/postgres/verify-s2-01.mjs).
+  - Evidence (2026-12-11): Windows, Node `26.15.0`, pnpm `12.28.0`. `@wgms/auth-service` tests passed (`6/6`, verifying `$argon2id$v=19$m=65536,t=3,p=1$`, salted hashes, wrong/non-Argon2id/policy rejections, disabled credentials, optimistic concurrency version conflicts, transparent rehash, and zero plaintext/hash exposure in `SafeCredentialSummary` or logs). Disposable PostgreSQL 16 (`wgms-s201-ci`) run deployed `20261211100000_credential_store` and passed `verify-local.mjs`, `verify-s1-07.mjs`, `verify-s2-01.mjs` (`Credential` persistence + Argon2id verification + `P2002` + version guard), `pnpm.cmd run build`, and `pnpm.cmd run smoke:local` (`exit 0`). Post-edit `pnpm.cmd install --offline --frozen-lockfile`, `format:check`, `lint`, `typecheck`, and `test` exited `0`.
+  - Tracking: owner Dim Sareach | branch `feature/WG-S2-01-credential-store` | reviewer Dim Sareach (approved 2026-12-11).
 
 - [ ] **WG-S2-02 — Implement registration policy, email verification and password reset**
   - Priority: P0; dependencies: WG-S2-01.
@@ -2571,6 +2573,6 @@ Before coding, read the five documents under Docs and the [root engineering guid
 
 ## 11. Status and approval
 
-All Sprint 0 tasks, Gate `G0`, and Sprint 1 tasks `WG-S1-01` through `WG-S1-07` and `WG-S1-09` are Done (`2026-12-11` approval). Gates `G1`–`G7` remain open.
+All Sprint 0 tasks, Gate `G0`, Sprint 1 tasks `WG-S1-01` through `WG-S1-07` and `WG-S1-09`, and Sprint 2 task `WG-S2-01` are Done (`2026-12-11` approval). Gates `G1`–`G7` remain open.
 
-The [root engineering guide](../AGENT.md) governs Sprint 1 and Sprint 2 work. `WG-S1-01`–`WG-S1-07` and `WG-S1-09` are approved Done (`2026-12-11`); `WG-S1-08` overrides are approved with hosted GitHub PR check and branch protection pending.
+The [root engineering guide](../AGENT.md) governs Sprint 1 and Sprint 2 work. `WG-S1-01`–`WG-S1-07`, `WG-S1-09`, and `WG-S2-01` are approved Done (`2026-12-11`); `WG-S1-08` overrides are approved with hosted GitHub PR check and branch protection pending. `WG-S2-02` is in progress.
