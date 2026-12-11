@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertBanner } from "@wgms/ui";
+import { AlertBanner, StatusBadge } from "@wgms/ui";
 import { AccountForm } from "@/components/account/account-form";
 import { ProfileFields } from "@/components/account/fields";
 import { createUser, saveProfile, changeStatus, changeGrant } from "@/lib/account/actions";
@@ -50,7 +50,17 @@ export default async function AdminUsersPage({
   }
   return (
     <article className="account-page">
-      <h1>Users</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium text-[var(--text-muted)]">
+            <span className="text-[var(--wgms-primary)]">Dashboard</span> / Administration / Users
+          </p>
+          <h1>Users</h1>
+        </div>
+        <span className="rounded-full bg-[var(--surface)] px-3.5 py-1 text-xs font-semibold text-[var(--text-muted)] ring-1 ring-[var(--border-subtle)]">
+          {page.data.length} shown
+        </span>
+      </div>
       <section>
         <details>
           <summary>Create user</summary>
@@ -77,7 +87,19 @@ export default async function AdminUsersPage({
         {page.data.map((u) => (
           <details className="account-row" key={u.id}>
             <summary>
-              {u.displayName} · {u.status}
+              <span className="flex flex-wrap items-center gap-2.5">
+                <span>{u.displayName}</span>
+                <StatusBadge
+                  status={
+                    u.status === "ACTIVE"
+                      ? "ACTIVE"
+                      : u.status === "INVITED"
+                        ? "PENDING"
+                        : "ARCHIVED"
+                  }
+                />
+                <span className="sr-only">· {u.status}</span>
+              </span>
             </summary>
             <p>{u.emailNormalized}</p>
             <AccountForm

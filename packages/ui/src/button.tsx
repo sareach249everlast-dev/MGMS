@@ -10,11 +10,14 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANT_CLASSES: Readonly<Record<ButtonVariant, string>> = {
-  primary: "bg-[#741f3d] text-[#fcfaf7] hover:bg-[#5e1831] focus-visible:outline-[#741f3d]",
-  secondary: "bg-[#f1e3cf] text-[#1f1d20] hover:bg-[#e7d4b8] focus-visible:outline-[#b48a48]",
+  primary:
+    "bg-[#a220b3] text-[#ffffff] shadow-xs hover:bg-[#891998] focus-visible:outline-[#a220b3] dark:bg-[#d946ef] dark:text-[#121324] dark:hover:bg-[#e879f9]",
+  secondary:
+    "bg-[#37437d] text-[#ffffff] shadow-xs hover:bg-[#2b3564] focus-visible:outline-[#37437d] dark:bg-[#49579e] dark:hover:bg-[#5c6bb5]",
   outline:
-    "border border-[#b48a48]/60 bg-transparent text-[#1f1d20] hover:bg-[#f1e3cf]/40 focus-visible:outline-[#741f3d]",
-  danger: "bg-[#b91c1c] text-[#fcfaf7] hover:bg-[#991b1b] focus-visible:outline-[#b91c1c]",
+    "border border-[#e4e5f3] bg-[var(--surface,#ffffff)] text-[var(--foreground,#1e2246)] hover:bg-[#f5eefe] hover:border-[#e15cf3]/50 focus-visible:outline-[#a220b3] dark:border-[#2e3256] dark:hover:bg-[#252847]",
+  danger:
+    "bg-[#dc2626] text-[#ffffff] shadow-xs hover:bg-[#b91c1c] focus-visible:outline-[#dc2626]",
 };
 
 export function Button({
@@ -33,7 +36,7 @@ export function Button({
       disabled={isDisabled}
       aria-busy={loading || undefined}
       className={cn(
-        "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60",
+        "inline-flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-full px-5 py-2 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-60",
         VARIANT_CLASSES[variant],
         className,
       )}

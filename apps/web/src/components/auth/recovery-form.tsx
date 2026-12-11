@@ -10,6 +10,14 @@ const titles = {
   "reset-password": "Reset your password",
   "verify-email": "Verify your email",
 };
+
+const descriptions = {
+  "forgot-password":
+    "Enter your account email and we will send recovery instructions if the account is active.",
+  "reset-password": "Enter your single-use recovery code and choose a strong new password.",
+  "verify-email": "Confirm your email address using the single-use verification code.",
+};
+
 export function RecoveryForm({ flow }: { flow: RecoveryFlow }) {
   const tokenField = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -23,9 +31,23 @@ export function RecoveryForm({ flow }: { flow: RecoveryFlow }) {
     }
   }, [flow]);
   return (
-    <main className="mx-auto grid min-h-screen max-w-md content-center px-5">
-      <Card>
-        <h1>{titles[flow]}</h1>
+    <main className="mx-auto flex min-h-screen w-full items-center justify-center bg-[var(--wgms-canvas)] px-4 py-10">
+      <Card className="w-full max-w-md p-7 sm:p-8">
+        <div className="mb-5 flex items-center gap-3">
+          <span className="inline-flex size-9 items-center justify-center rounded-[10px] bg-gradient-to-br from-[#e15cf3] to-[#37437d] text-xs font-extrabold text-white">
+            W
+          </span>
+          <div>
+            <p className="text-sm font-extrabold tracking-tight text-[var(--wgms-navy)] dark:text-[var(--foreground)]">
+              WGMS
+            </p>
+            <p className="text-xs text-[var(--text-muted)]">Account Recovery</p>
+          </div>
+        </div>
+
+        <h1 className="text-xl font-bold tracking-tight">{titles[flow]}</h1>
+        <p className="mt-1 text-sm text-[var(--text-muted)]">{descriptions[flow]}</p>
+
         <AccountForm
           action={recover.bind(null, flow)}
           label={flow === "forgot-password" ? "Send reset link" : titles[flow]}
@@ -64,9 +86,15 @@ export function RecoveryForm({ flow }: { flow: RecoveryFlow }) {
             </label>
           )}
         </AccountForm>
-        <Link className="underline" href="/login">
-          Back to sign in
-        </Link>
+
+        <div className="border-t border-[var(--border-subtle)] pt-4">
+          <Link
+            className="text-sm font-semibold text-[var(--wgms-primary)] underline-offset-4 hover:underline"
+            href="/login"
+          >
+            Back to sign in
+          </Link>
+        </div>
       </Card>
     </main>
   );

@@ -13,65 +13,84 @@
 
 :root,
 [data-theme="light"] {
-  --wgms-burgundy: #741f3d;
-  --wgms-champagne: #f1e3cf;
-  --wgms-gold: #b48a48;
-  --wgms-warm-white: #fcfaf7;
-  --wgms-charcoal: #25232a;
+  --wgms-primary: #a220b3;
+  --wgms-orchid: #e15cf3;
+  --wgms-orchid-soft: #fae8ff;
+  --wgms-navy: #37437d;
+  --wgms-sidebar: #eeeefa;
+  --wgms-canvas: #f7f7fc;
   --wgms-verified: #15803d;
   --wgms-pending: #b45309;
-  --wgms-rejected: #b91c1c;
+  --wgms-rejected: #dc2626;
 
-  --background: var(--wgms-warm-white);
-  --foreground: var(--wgms-charcoal);
+  --background: #ffffff;
+  --foreground: #1e2246;
   --surface: #ffffff;
-  --surface-muted: #f7efe3;
-  --border-subtle: rgb(180 138 72 / 0.3);
-  --text-muted: #5b5563;
-  --focus-ring: var(--wgms-burgundy);
+  --surface-muted: #f4f4fb;
+  --border-subtle: #e7e8f5;
+  --text-muted: #676c8c;
+  --focus-ring: #a220b3;
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --background: #171417;
-  --foreground: #f8f4ef;
-  --surface: #211d24;
-  --surface-muted: #2c2530;
-  --border-subtle: rgb(180 138 72 / 0.35);
-  --text-muted: #c2b9c7;
-  --focus-ring: #e7c998;
+  --wgms-primary: #d946ef;
+  --wgms-orchid: #e879f9;
+  --wgms-orchid-soft: rgb(217 70 239 / 0.16);
+  --wgms-navy: #6b7bd4;
+  --wgms-sidebar: #16182c;
+  --wgms-canvas: #121324;
+
+  --background: #0f101f;
+  --foreground: #f2f3fb;
+  --surface: #1a1c34;
+  --surface-muted: #222544;
+  --border-subtle: #2d3158;
+  --text-muted: #a2a7c8;
+  --focus-ring: #e879f9;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #171417;
-    --foreground: #f8f4ef;
-    --surface: #211d24;
-    --surface-muted: #2c2530;
-    --border-subtle: rgb(180 138 72 / 0.35);
-    --text-muted: #c2b9c7;
-    --focus-ring: #e7c998;
+    --wgms-primary: #d946ef;
+    --wgms-orchid: #e879f9;
+    --wgms-orchid-soft: rgb(217 70 239 / 0.16);
+    --wgms-navy: #6b7bd4;
+    --wgms-sidebar: #16182c;
+    --wgms-canvas: #121324;
+
+    --background: #0f101f;
+    --foreground: #f2f3fb;
+    --surface: #1a1c34;
+    --surface-muted: #222544;
+    --border-subtle: #2d3158;
+    --text-muted: #a2a7c8;
+    --focus-ring: #e879f9;
   }
 }
 
 .account-page {
   display: grid;
-  gap: 1rem;
-  max-width: 56rem;
+  gap: 1.25rem;
+  width: 100%;
 }
 .account-page h1,
 main:has(.account-form) > div > h1 {
   font-size: 1.6rem;
-  font-weight: 650;
+  font-weight: 700;
+  color: var(--foreground);
+  letter-spacing: -0.015em;
 }
 .account-page h2 {
-  font-size: 1.15rem;
-  font-weight: 600;
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
 }
 .account-page section {
   border: 1px solid var(--border-subtle);
   background: var(--surface);
-  border-radius: 0.8rem;
-  padding: 1.25rem;
+  border-radius: 16px;
+  padding: 1.5rem;
+  box-shadow: 0 2px 10px rgb(55 67 125 / 0.04);
 }
 .account-page summary,
 .account-page a,
@@ -79,26 +98,67 @@ main:has(.account-form) > div > h1 {
   cursor: pointer;
 }
 .account-page summary {
-  padding-block: 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-block: 0.75rem;
   font-weight: 600;
+  font-size: 0.95rem;
+  list-style: none;
 }
-.account-page a,
-.account-form > button {
-  text-decoration: underline;
+.account-page summary::after {
+  content: "Manage";
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 0.3rem 0.85rem;
+  border-radius: 9999px;
+  background: var(--surface-muted);
+  color: var(--wgms-navy);
+}
+.account-page details[open] > summary::after {
+  content: "Close";
+  background: var(--wgms-orchid-soft);
+  color: var(--wgms-primary);
+}
+.account-page a {
+  color: var(--wgms-primary);
+  font-weight: 600;
+  text-decoration: none;
   margin-inline-end: 1rem;
+}
+.account-page a:hover {
+  text-decoration: underline;
+}
+.account-form > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  padding: 0.5rem 1.25rem;
+  border-radius: 9999px;
+  background: var(--wgms-primary);
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  margin-inline-end: 1rem;
+}
+.account-form > button:hover {
+  filter: brightness(0.94);
 }
 .account-row {
   border-top: 1px solid var(--border-subtle);
-  padding-block: 0.65rem;
+  padding-block: 0.85rem;
 }
 .account-form,
 .account-form fieldset {
   display: grid;
-  gap: 0.8rem;
+  gap: 0.85rem;
   justify-items: start;
 }
 .account-form {
-  margin-block: 1rem;
+  margin-block: 0.85rem;
 }
 .account-form fieldset {
   width: 100%;
@@ -106,24 +166,32 @@ main:has(.account-form) > div > h1 {
 }
 .account-form label {
   display: grid;
-  gap: 0.25rem;
+  gap: 0.35rem;
   width: min(100%, 30rem);
-  font-size: 0.925rem;
+  font-size: 0.875rem;
+  font-weight: 600;
 }
 .account-form input:not([type="checkbox"], [type="hidden"]),
 .account-form select {
   width: 100%;
-  min-height: 2.75rem;
-  border: 1px solid var(--text-muted);
-  padding: 0.5rem 0.7rem;
-  border-radius: 0.4rem;
-  background: var(--surface);
+  min-height: 2.6rem;
+  border: 1px solid var(--border-subtle);
+  padding: 0.5rem 0.85rem;
+  border-radius: 10px;
+  background: var(--surface-muted);
   color: var(--foreground);
+  font-weight: 400;
+}
+.account-form input:not([type="checkbox"], [type="hidden"]):focus,
+.account-form select:focus {
+  background: var(--surface);
+  border-color: var(--wgms-orchid);
 }
 .account-form label:has(input[type="checkbox"]) {
   display: flex;
   gap: 0.65rem;
   align-items: center;
+  font-weight: 500;
 }
 .account-form :focus-visible,
 .account-page summary:focus-visible {
@@ -134,13 +202,16 @@ main:has(.account-form) > div > h1 {
 body {
   background: var(--background);
   color: var(--foreground);
+  font-variant-numeric: tabular-nums;
   font-family:
+    "Plus Jakarta Sans",
+    "Inter",
+    "Nunito Sans",
     ui-sans-serif,
     system-ui,
     -apple-system,
     BlinkMacSystemFont,
     "Segoe UI",
     "Noto Sans Khmer",
-    "Khmer OS Siemreap",
     sans-serif;
 }

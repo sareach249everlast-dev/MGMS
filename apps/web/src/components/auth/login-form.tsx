@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { AlertBanner, Button, Card, CardContent, CardHeader, CardTitle } from "@wgms/ui";
+import { AlertBanner, Button } from "@wgms/ui";
 
 export interface LoginFormProps {
   readonly callbackUrl: string;
@@ -35,6 +35,7 @@ export function LoginForm({ callbackUrl, reason }: LoginFormProps) {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -74,34 +75,44 @@ export function LoginForm({ callbackUrl, reason }: LoginFormProps) {
   }
 
   return (
-    <Card className="w-full max-w-md">
-      <CardHeader>
-        <p className="text-xs font-semibold tracking-widest text-[#741f3d] uppercase dark:text-[#e7c998]">
-          Private Workspace
-        </p>
-        <CardTitle className="text-2xl">Sign in to WGMS</CardTitle>
-        <p className="text-sm text-[var(--text-muted)]">
-          Invite-only access for wedding organizers, event staff, and administrators.
-        </p>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        {notice ? (
-          <AlertBanner tone={notice.tone} title={notice.title}>
-            {notice.body}
-          </AlertBanner>
-        ) : null}
+    <div className="flex w-full max-w-sm flex-col gap-6">
+      <div className="flex items-center gap-3">
+        <span className="inline-flex size-10 items-center justify-center rounded-[12px] bg-gradient-to-br from-[#e15cf3] to-[#37437d] text-sm font-extrabold text-white shadow-xs">
+          W
+        </span>
+        <div>
+          <p className="text-base font-extrabold tracking-tight text-[var(--wgms-navy)] dark:text-[var(--foreground)]">
+            WGMS
+          </p>
+          <p className="text-xs text-[var(--text-muted)]">Private Event &amp; Gift Console</p>
+        </div>
+      </div>
 
-        {errorMessage ? (
-          <AlertBanner tone="error" title="Sign-in failed">
-            {errorMessage}
-          </AlertBanner>
-        ) : null}
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Sign In</h1>
+        <p className="mt-1 text-sm text-[var(--text-muted)]">
+          Hello, welcome back! Sign in using your workspace email and password.
+        </p>
+      </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="login-email" className="text-sm font-medium">
-              Email address
-            </label>
+      {notice ? (
+        <AlertBanner tone={notice.tone} title={notice.title}>
+          {notice.body}
+        </AlertBanner>
+      ) : null}
+
+      {errorMessage ? (
+        <AlertBanner tone="error" title="Sign-in failed">
+          {errorMessage}
+        </AlertBanner>
+      ) : null}
+
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="login-email" className="text-sm font-semibold">
+            Email address <span className="text-[#dc2626]">*</span>
+          </label>
+          <div className="relative flex items-center">
             <input
               id="login-email"
               name="email"
@@ -110,34 +121,76 @@ export function LoginForm({ callbackUrl, reason }: LoginFormProps) {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="min-h-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+              className="min-h-10 w-full rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-muted)] py-2 pr-9 pl-3.5 text-sm transition-colors focus:border-[var(--wgms-orchid)] focus:bg-[var(--surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
             />
+            <svg
+              aria-hidden="true"
+              className="pointer-events-none absolute right-3 size-4 text-[var(--text-muted)]"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+            >
+              <rect x="2.5" y="4.5" width="15" height="11" rx="1.8" />
+              <path d="m3.5 5.5 6.5 5 6.5-5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
           </div>
+        </div>
 
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="login-password" className="text-sm font-medium">
-              Password
-            </label>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="login-password" className="text-sm font-semibold">
+            Password <span className="text-[#dc2626]">*</span>
+          </label>
+          <div className="relative flex items-center">
             <input
               id="login-password"
               name="password"
-              type="password"
+              type={showPassword ? "text" : "password"}
               autoComplete="current-password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="min-h-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface)] px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+              className="min-h-10 w-full rounded-[10px] border border-[var(--border-subtle)] bg-[var(--surface-muted)] py-2 pr-10 pl-3.5 text-sm transition-colors focus:border-[var(--wgms-orchid)] focus:bg-[var(--surface)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute right-2.5 rounded p-1 text-[var(--text-muted)] hover:text-[var(--foreground)] focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
+            >
+              <svg
+                aria-hidden="true"
+                className="size-4"
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.6"
+              >
+                <path d="M2.5 10s2.8-5 7.5-5 7.5 5 7.5 5-2.8 5-7.5 5-7.5-5-7.5-5Z" />
+                <circle cx="10" cy="10" r="2.2" />
+                {!showPassword && <path d="m3.5 16.5 13-13" strokeLinecap="round" />}
+              </svg>
+            </button>
           </div>
+        </div>
 
-          <Button type="submit" loading={submitting} className="mt-2 w-full">
-            {submitting ? "Signing in..." : "Sign in"}
-          </Button>
-        </form>
-        <Link className="underline" href="/forgot-password">
-          Forgot your password?
-        </Link>
-      </CardContent>
-    </Card>
+        <div className="flex items-center justify-end">
+          <Link
+            className="text-sm font-semibold text-[var(--wgms-primary)] underline-offset-4 hover:underline"
+            href="/forgot-password"
+          >
+            Forgot your password?
+          </Link>
+        </div>
+
+        <Button type="submit" loading={submitting} className="w-full">
+          {submitting ? "Signing in..." : "Sign in"}
+        </Button>
+      </form>
+
+      <p className="border-t border-[var(--border-subtle)] pt-4 text-xs text-[var(--text-muted)]">
+        Invite-only access: accounts are provisioned by an authorized administrator.
+      </p>
+    </div>
   );
 }

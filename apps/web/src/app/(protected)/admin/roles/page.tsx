@@ -24,7 +24,13 @@ export default async function AdminRolesPage() {
   const manage = platformPermissions.includes("roles.manage");
   return (
     <article className="account-page">
-      <h1>Roles and permissions</h1>
+      <div>
+        <p className="text-xs font-medium text-[var(--text-muted)]">
+          <span className="text-[var(--wgms-primary)]">Dashboard</span> / Administration / Roles
+          &amp; Permissions
+        </p>
+        <h1>Roles and permissions</h1>
+      </div>
       {manage && (
         <section>
           <details>

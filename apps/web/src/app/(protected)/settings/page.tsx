@@ -18,7 +18,12 @@ export default async function SettingsPage() {
     prefs = user.preferences;
   return (
     <article className="account-page">
-      <h1>Account settings</h1>
+      <div>
+        <p className="text-xs font-medium text-[var(--text-muted)]">
+          <span className="text-[var(--wgms-primary)]">Dashboard</span> / Settings
+        </p>
+        <h1>Account settings</h1>
+      </div>
       <section>
         <h2>Profile</h2>
         <p>{user.emailNormalized}</p>
