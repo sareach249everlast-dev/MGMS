@@ -4,7 +4,7 @@
 **Version:** 1.0 — Gate G0 approved (2026-12-10 — Dim Sareach)  
 **Repository:** `Docs/Task.md`  
 **Baselines:** `Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Design.md`, `Docs/Plan.md` v1.0, `AGENT.md` (root)  
-**Status:** Sprint 0 and Gate `G0` are complete. Sprint 1 is active. `WG-S1-01` through `WG-S1-03` and `WG-S1-05` are Done. `WG-S1-04` is in Review. `WG-S1-06` and `WG-S1-08` are Ready.
+**Status:** Sprint 0 and Gate `G0` are complete. Sprint 1 is active. `WG-S1-01` through `WG-S1-03` and `WG-S1-05` are Done. `WG-S1-04` and `WG-S1-06` are in Review. `WG-S1-08` is Ready.
 
 ## 1. Execution rules
 
@@ -674,8 +674,9 @@ All six baseline documents (`Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Des
 - [ ] **WG-S1-06 — Implement gateway routing, error envelope, correlation IDs and private metrics**
   - Priority: P0; dependencies: WG-S1-02 (satisfied), WG-S1-05 (satisfied).
   - Acceptance/evidence: Invalid payload returns documented error; correlation ID propagates without sensitive data.
-  - Status: **Ready**.
-  - Tracking: owner Dim Sareach | issue/PR TBD | test evidence TBD | reviewer Dim Sareach.
+  - Status: **Review** (2026-12-11). The gateway routes the private GET `/api/v1/health/auth/ready` probe to the configured auth service and exposes aggregate counters at GET `/metrics`. Both require the configured monitoring bearer token. Business routes follow their owning feature tasks.
+  - Evidence: Windows, Node 26.15.0, pnpm 12.28.0. Gateway `pnpm.cmd --filter @wgms/gateway run build`, `run lint`, `run typecheck`, `pnpm.cmd exec prettier --check apps/gateway/src` and `pnpm.cmd --filter @wgms/gateway exec jest --runInBand` passed (3 tests). Loopback HTTP coverage verifies correlation forwarding, credential isolation, sanitized malformed JSON and private counters. The initial integration run caught loopback URL rejection, corrected before rerun.
+  - Tracking: owner/reviewer Dim Sareach | branch `feature/WG-S1-06-gateway` | issue/PR TBD | pending human review.
 
 - [ ] **WG-S1-07 — Establish audit event envelope, outbox/inbox primitives and synthetic fixtures**
   - Priority: P0; dependencies: WG-S1-04 (in Review), WG-S1-05 (satisfied).
@@ -2565,4 +2566,4 @@ Before coding, read the five documents under Docs and the [root engineering guid
 
 All Sprint 0 tasks, Gate `G0`, and Sprint 1 tasks `WG-S1-01`, `WG-S1-02`, `WG-S1-03`, and `WG-S1-05` are Done (2026-12-10). `WG-S1-04` is in Review on `feature/WG-S1-04-service-databases`. Gates `G1`–`G7` remain open.
 
-The [root engineering guide](../AGENT.md) governs work on `WG-S1-04`, `WG-S1-06`, and `WG-S1-08`. Next eligible Ready tasks: **`WG-S1-06`** and **`WG-S1-08`** (and `WG-S1-04` awaits human review signoff).
+The [root engineering guide](../AGENT.md) governs Sprint 1 work. **`WG-S1-08`** is the next Ready task. `WG-S1-04` and `WG-S1-06` await human review.
