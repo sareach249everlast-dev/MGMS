@@ -18,6 +18,7 @@ import {
 } from "./domain/tokens/action-token-store.port.js";
 import { HealthController } from "./health/health.controller.js";
 import { Argon2PasswordHasher } from "./infrastructure/credentials/argon2-password.hasher.js";
+import { HttpUserAccountLookupAdapter } from "./infrastructure/directory/http-user-account-lookup.adapter.js";
 import { UnconfiguredAccountLookupAdapter } from "./infrastructure/directory/unconfigured-account-lookup.adapter.js";
 import { AuthAccountController } from "./infrastructure/http/auth-account.controller.js";
 import {
@@ -47,6 +48,7 @@ import { EdDsaTokenService } from "./infrastructure/tokens/eddsa-token.service.j
     EdDsaTokenService,
     SyntheticAuthMailAdapter,
     ResendAuthMailAdapter,
+    HttpUserAccountLookupAdapter,
     UnconfiguredAccountLookupAdapter,
     {
       provide: CREDENTIAL_STORE_PORT,
@@ -70,7 +72,12 @@ import { EdDsaTokenService } from "./infrastructure/tokens/eddsa-token.service.j
     },
     {
       provide: ACCOUNT_LOOKUP_PORT,
-      useExisting: UnconfiguredAccountLookupAdapter,
+      inject: [SERVICE_ENV_TOKEN, HttpUserAccountLookupAdapter, UnconfiguredAccountLookupAdapter],
+      useFactory: (
+        env: ServiceEnv,
+        httpLookup: HttpUserAccountLookupAdapter,
+        unconfigured: UnconfiguredAccountLookupAdapter,
+      ) => (env.USER_SERVICE_ORIGIN && env.INTERNAL_SERVICE_TOKEN ? httpLookup : unconfigured),
     },
     {
       provide: AUTH_MAIL_ADAPTER_PORT,

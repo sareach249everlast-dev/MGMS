@@ -4,7 +4,7 @@
 **Version:** 1.0 — Gate G0 approved (2026-12-10 — Dim Sareach)  
 **Repository:** `Docs/Task.md`  
 **Baselines:** `Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Design.md`, `Docs/Plan.md` v1.0, `AGENT.md` (root)  
-**Status:** Sprint 0 and Gate `G0` are complete. `WG-S1-01` through `WG-S1-07`, `WG-S1-09`, and `WG-S2-01` through `WG-S2-03` are Done (`2026-12-11` approval); `WG-S1-08` overrides are approved and `WG-S1-08` remains in progress pending PR merges/branch protection evidence. Sprint 2 (`WG-S2-04`) is active.
+**Status:** Sprint 0 and Gate `G0` are complete. `WG-S1-01` through `WG-S1-07`, `WG-S1-09`, and `WG-S2-01` through `WG-S2-04` are Done (`2026-12-11` approval); `WG-S1-08` overrides are approved and `WG-S1-08` remains in progress pending PR merges/branch protection evidence. Sprint 2 (`WG-S2-05`) is active.
 
 ## 1. Execution rules
 
@@ -728,10 +728,12 @@ All six baseline documents (`Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Des
   - Evidence (2026-12-11): Windows, Node `26.15.0`, pnpm `12.28.0`. `@wgms/auth-service` Jest suites passed (`4` suites, `10/10` tests: EdDSA/JWKS overlap verification, rejection of forged/expired tokens and PII claims, enumeration-safe login `401`, atomic generation-2 refresh rotation, generation-1 replay triggering `401 REFRESH_TOKEN_REUSE_DETECTED` and family revocation, logout/session-revocation `401`, stale `authzVersion` `401`, cross-user `DELETE` `404`, and zero token/password exposure in logs). Disposable PostgreSQL 16 (`wgms-s203-ci`) run deployed `20261211120000_sessions_and_revocation` and passed `verify-local.mjs`, `verify-s1-07.mjs`, `verify-s2-01.mjs`, `verify-s2-02.mjs`, `verify-s2-03.mjs` (atomic rotation + replay family revocation), `pnpm.cmd run build`, and `pnpm.cmd run smoke:local` (`exit 0`). Post-edit `pnpm.cmd install --offline --frozen-lockfile`, `format:check`, `lint`, `typecheck`, and `test` exited `0`.
   - Tracking: owner Dim Sareach | branch `feature/WG-S2-03-jwt-session-rotation` | reviewer Dim Sareach (approved 2026-12-11).
 
-- [ ] **WG-S2-04 — Implement User service profiles and activation/deactivation**
-  - Priority: P0; dependencies: WG-S2-01.
+- [x] **WG-S2-04 — Implement User service profiles and activation/deactivation**
+  - Priority: P0; dependencies: WG-S2-01 (satisfied).
   - Acceptance/evidence: Disabled users lose access under revocation contract; profile fields validated.
-  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+  - Status: **Done — Approved (2026-12-11)** by Dim Sareach. Implemented `User`, `UserPreference` (`en`/`km`, `light`/`dark`/`system`, validated IANA timezone defaulting to `Asia/Phnom_Penh`), `UserStatus` (`INVITED`, `ACTIVE`, `DISABLED`), and `OutboxEvent` in [`apps/user-service/prisma/schema.prisma`](../apps/user-service/prisma/schema.prisma) and [`20261211130000_user_profiles`](../apps/user-service/prisma/migrations/20261211130000_user_profiles/migration.sql). Added strict Zod profile/preference validation and domain errors in [`user.entity.ts`](../apps/user-service/src/domain/users/user.entity.ts), [`PrismaUserStore`](../apps/user-service/src/infrastructure/persistence/prisma-user.store.ts) (atomic `authzVersion` + `version` bumps and transactional outbox writes), [`UserManagementService`](../apps/user-service/src/application/users/user-management.service.ts), and fail-closed [`MeController` / `UsersController` / `InternalUsersController`](../apps/user-service/src/infrastructure/http/user.controllers.ts) (`/me`, `/me/preferences`, `/users`, `/users/:id/activate`, `/users/:id/deactivate`, hidden `/internal/users/*`). Wired optional private HTTP directory lookup [`HttpUserAccountLookupAdapter`](../apps/auth-service/src/infrastructure/directory/http-user-account-lookup.adapter.ts) in `auth-service` (`USER_SERVICE_ORIGIN` + `INTERNAL_SERVICE_TOKEN`, fail-closed on upstream errors) and added [`verify-s2-04.mjs`](../infra/postgres/verify-s2-04.mjs).
+  - Evidence (2026-12-11): Windows, Node `26.15.0`, pnpm `12.28.0`. `@wgms/user-service` (`2` suites, `4/4` tests) and `@wgms/auth-service` (`5` suites, `11/11` tests) passed: verified field validation (`Asia/Phnom_Penh` default, invalid timezone/control-char/unexpected-field `422`), deny-by-default (`401`/`403`/hidden `404`), `409` duplicate/stale-version conflicts, self-deactivation block (`422`), immediate `/me` `401` lockout + `authzVersion` increment upon deactivation, reactivation restore, `HttpUserAccountLookupAdapter` live HTTP status/fail-closed `503` checks, and transactional `OutboxEvent` emission. Disposable PostgreSQL 16 (`wgms-s204-ci`) run deployed `20261211130000_user_profiles` and passed `verify-local.mjs`, `verify-s1-07.mjs`, `verify-s2-01.mjs`–`verify-s2-04.mjs`, `pnpm.cmd run build`, and `pnpm.cmd run smoke:local` (`exit 0`). Post-edit `pnpm.cmd install --offline --frozen-lockfile`, `format:check`, `lint`, `typecheck`, and `test` exited `0`.
+  - Tracking: owner Dim Sareach | branch `feature/WG-S2-04-user-profiles` | reviewer Dim Sareach (approved 2026-12-11).
 
 - [ ] **WG-S2-05 — Implement role/permission catalogue and delegated assignments**
   - Priority: P0; dependencies: WG-S2-04.
@@ -2577,6 +2579,6 @@ Before coding, read the five documents under Docs and the [root engineering guid
 
 ## 11. Status and approval
 
-All Sprint 0 tasks, Gate `G0`, Sprint 1 tasks `WG-S1-01` through `WG-S1-07` and `WG-S1-09`, and Sprint 2 tasks `WG-S2-01` through `WG-S2-03` are Done (`2026-12-11` approval). Gates `G1`–`G7` remain open.
+All Sprint 0 tasks, Gate `G0`, Sprint 1 tasks `WG-S1-01` through `WG-S1-07` and `WG-S1-09`, and Sprint 2 tasks `WG-S2-01` through `WG-S2-04` are Done (`2026-12-11` approval). Gates `G1`–`G7` remain open.
 
-The [root engineering guide](../AGENT.md) governs Sprint 1 and Sprint 2 work. `WG-S1-01`–`WG-S1-07`, `WG-S1-09`, and `WG-S2-01`–`WG-S2-03` are approved Done (`2026-12-11`); `WG-S1-08` overrides are approved with hosted GitHub PR check and branch protection pending. `WG-S2-04` is in progress.
+The [root engineering guide](../AGENT.md) governs Sprint 1 and Sprint 2 work. `WG-S1-01`–`WG-S1-07`, `WG-S1-09`, and `WG-S2-01`–`WG-S2-04` are approved Done (`2026-12-11`); `WG-S1-08` overrides are approved with hosted GitHub PR check and branch protection pending. `WG-S2-05` is in progress.

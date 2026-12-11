@@ -22,6 +22,8 @@ const serviceEnvSchema = z.object({
   REFRESH_TOKEN_TTL_SECONDS: z.coerce.number().int().min(300).max(2_592_000).default(604_800),
   JWT_SIGNING_PRIVATE_KEY_PEM: z.string().min(1).optional(),
   JWT_PREVIOUS_PUBLIC_KEY_PEM: z.string().min(1).optional(),
+  USER_SERVICE_ORIGIN: z.url({ protocol: /^https?$/ }).optional(),
+  INTERNAL_SERVICE_TOKEN: z.string().min(32).optional(),
 });
 
 export type ServiceEnv = z.infer<typeof serviceEnvSchema>;
@@ -56,6 +58,8 @@ export function parseServiceEnv(
     REFRESH_TOKEN_TTL_SECONDS: rawEnv.REFRESH_TOKEN_TTL_SECONDS || undefined,
     JWT_SIGNING_PRIVATE_KEY_PEM: rawEnv.JWT_SIGNING_PRIVATE_KEY_PEM || undefined,
     JWT_PREVIOUS_PUBLIC_KEY_PEM: rawEnv.JWT_PREVIOUS_PUBLIC_KEY_PEM || undefined,
+    USER_SERVICE_ORIGIN: rawEnv.USER_SERVICE_ORIGIN || undefined,
+    INTERNAL_SERVICE_TOKEN: rawEnv.INTERNAL_SERVICE_TOKEN || undefined,
   });
   if (!parsed.success) {
     throw new Error("Invalid environment configuration for auth-service");
