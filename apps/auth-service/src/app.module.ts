@@ -23,6 +23,7 @@ import { UnconfiguredAccountLookupAdapter } from "./infrastructure/directory/unc
 import { AuthAccountController } from "./infrastructure/http/auth-account.controller.js";
 import {
   AuthSessionController,
+  InternalAuthSessionController,
   JwksController,
 } from "./infrastructure/http/auth-session.controller.js";
 import { ResendAuthMailAdapter } from "./infrastructure/mail/resend-auth-mail.adapter.js";
@@ -34,7 +35,13 @@ import { AuthPrismaService } from "./infrastructure/persistence/prisma.service.j
 import { EdDsaTokenService } from "./infrastructure/tokens/eddsa-token.service.js";
 
 @Module({
-  controllers: [HealthController, AuthAccountController, AuthSessionController, JwksController],
+  controllers: [
+    HealthController,
+    AuthAccountController,
+    AuthSessionController,
+    InternalAuthSessionController,
+    JwksController,
+  ],
   providers: [
     {
       provide: SERVICE_ENV_TOKEN,

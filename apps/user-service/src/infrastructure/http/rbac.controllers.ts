@@ -14,7 +14,8 @@ import {
   Put,
   Query,
 } from "@nestjs/common";
-import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
+import { randomUUID } from "node:crypto";
+import { verifyInternalServiceBearer } from "@wgms/authz";
 import { RbacService } from "../../application/rbac/rbac.service.js";
 import { SERVICE_ENV_TOKEN, type ServiceEnv } from "../../config/env.js";
 import {
@@ -48,10 +49,6 @@ function resolveCorrelationId(headerValue: string | undefined): string {
   return randomUUID();
 }
 
-function digest(value: string): Buffer {
-  return createHash("sha256").update(value, "utf8").digest();
-}
-
 function buildErrorException(
   status: number,
   code: string,
@@ -77,10 +74,7 @@ function requireAuthenticatedActorId(
   actorIdHeader: string | undefined,
   correlationId: string,
 ): string {
-  const configured = env.INTERNAL_SERVICE_TOKEN;
-  const presented = typeof authorizationHeader === "string" ? authorizationHeader.trim() : "";
-  const expected = configured ? `Bearer ${configured}` : "";
-  if (!configured || !timingSafeEqual(digest(expected), digest(presented))) {
+  if (!verifyInternalServiceBearer(authorizationHeader, env.INTERNAL_SERVICE_TOKEN)) {
     throw buildErrorException(401, "UNAUTHENTICATED", "Authentication required", correlationId);
   }
   const actorId = typeof actorIdHeader === "string" ? actorIdHeader.trim() : "";
@@ -562,10 +556,7 @@ export class InternalRbacController {
     @Headers("x-correlation-id") correlationHeader?: string,
   ) {
     const correlationId = resolveCorrelationId(correlationHeader);
-    const configured = this.env.INTERNAL_SERVICE_TOKEN;
-    const presented = typeof authorizationHeader === "string" ? authorizationHeader.trim() : "";
-    const expected = configured ? `Bearer ${configured}` : "";
-    if (!configured || !timingSafeEqual(digest(expected), digest(presented))) {
+    if (!verifyInternalServiceBearer(authorizationHeader, this.env.INTERNAL_SERVICE_TOKEN)) {
       throw buildErrorException(404, "NOT_FOUND", "Resource not found", correlationId);
     }
     if (!UUID_REGEX.test(userId) || (eventId !== undefined && !UUID_REGEX.test(eventId))) {
@@ -588,10 +579,7 @@ export class InternalRbacController {
     @Headers("x-correlation-id") correlationHeader?: string,
   ) {
     const correlationId = resolveCorrelationId(correlationHeader);
-    const configured = this.env.INTERNAL_SERVICE_TOKEN;
-    const presented = typeof authorizationHeader === "string" ? authorizationHeader.trim() : "";
-    const expected = configured ? `Bearer ${configured}` : "";
-    if (!configured || !timingSafeEqual(digest(expected), digest(presented))) {
+    if (!verifyInternalServiceBearer(authorizationHeader, this.env.INTERNAL_SERVICE_TOKEN)) {
       throw buildErrorException(404, "NOT_FOUND", "Resource not found", correlationId);
     }
     if (!UUID_REGEX.test(eventId)) {

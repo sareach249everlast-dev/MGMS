@@ -26,6 +26,7 @@ import {
   MeController,
   UsersController,
 } from "../../infrastructure/http/user.controllers.js";
+import { RbacService } from "../rbac/rbac.service.js";
 import { UserManagementService } from "./user-management.service.js";
 
 class InMemoryUserStore implements UserStorePort {
@@ -172,6 +173,31 @@ describe("UserManagementService and HTTP Lifecycle (WG-S2-04)", () => {
 
     const logSpy = jest.spyOn(Logger.prototype, "log").mockImplementation(() => undefined);
 
+    const adminActorId = randomUUID();
+    const unauthorizedActorId = randomUUID();
+    const rbacStub = {
+      async getEffectivePermissions(userId: string) {
+        if (userId === adminActorId) {
+          return {
+            userId,
+            isActive: true,
+            authzVersion: 1,
+            platformPermissions: ["users.manage"],
+            eventPermissions: [],
+            hasEventAccess: false,
+          };
+        }
+        return {
+          userId,
+          isActive: true,
+          authzVersion: 1,
+          platformPermissions: ["roles.read"],
+          eventPermissions: [],
+          hasEventAccess: false,
+        };
+      },
+    };
+
     const app = await NestFactory.create(
       {
         module: class TestUserHttpModule {},
@@ -180,6 +206,7 @@ describe("UserManagementService and HTTP Lifecycle (WG-S2-04)", () => {
           { provide: SERVICE_ENV_TOKEN, useValue: env },
           { provide: USER_STORE_PORT, useValue: store },
           { provide: UserManagementService, useValue: service },
+          { provide: RbacService, useValue: rbacStub },
           MeController,
           UsersController,
           InternalUsersController,
@@ -190,28 +217,26 @@ describe("UserManagementService and HTTP Lifecycle (WG-S2-04)", () => {
     await app.listen(0, "127.0.0.1");
     const port = (app.getHttpServer().address() as AddressInfo).port;
     const baseUrl = `http://127.0.0.1:${port}`;
-    const adminActorId = randomUUID();
 
     const adminHeaders = {
       authorization: `Bearer ${internalToken}`,
       "x-actor-id": adminActorId,
-      "x-actor-permissions": "users.manage",
       "content-type": "application/json",
     };
 
     try {
-      // 1. Deny unauthenticated and missing-permission calls by default.
+      // 1. Deny unauthenticated and header-spoofed permission calls by default.
       const unauthUsers = await fetch(`${baseUrl}/users`);
       expect(unauthUsers.status).toBe(401);
 
-      const forbiddenUsers = await fetch(`${baseUrl}/users`, {
+      const spoofedUsers = await fetch(`${baseUrl}/users`, {
         headers: {
           authorization: `Bearer ${internalToken}`,
-          "x-actor-id": adminActorId,
-          "x-actor-permissions": "guests.read",
+          "x-actor-id": unauthorizedActorId,
+          "x-actor-permissions": "users.manage",
         },
       });
-      expect(forbiddenUsers.status).toBe(403);
+      expect(spoofedUsers.status).toBe(403);
 
       const hiddenInternal = await fetch(`${baseUrl}/internal/users/by-email?email=a@b.test`);
       expect(hiddenInternal.status).toBe(404);

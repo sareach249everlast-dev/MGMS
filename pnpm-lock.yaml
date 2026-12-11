@@ -479,6 +479,9 @@ importers:
       '@nestjs/platform-express':
         specifier: ^11.1.0
         version: 11.2.12(@nestjs/common@11.2.12(reflect-metadata@0.2.2)(rxjs@7.8.2)(supports-color@7.2.0))(@nestjs/core@11.2.12)(supports-color@7.2.0)
+      '@wgms/authz':
+        specifier: workspace:*
+        version: link:../../packages/authz
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -788,6 +791,9 @@ importers:
       '@prisma/client':
         specifier: 6.19.3
         version: 6.19.3(prisma@6.19.3(typescript@5.9.3))(typescript@5.9.3)
+      '@wgms/authz':
+        specifier: workspace:*
+        version: link:../../packages/authz
       reflect-metadata:
         specifier: ^0.2.2
         version: 0.2.2
@@ -883,6 +889,40 @@ importers:
       '@wgms/contracts':
         specifier: workspace:*
         version: link:../contracts
+    devDependencies:
+      '@types/jest':
+        specifier: ^29.5.14
+        version: 29.5.14
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.4
+      '@wgms/eslint-config':
+        specifier: workspace:*
+        version: link:../eslint-config
+      '@wgms/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      eslint:
+        specifier: ^9.39.0
+        version: 9.39.5(jiti@2.7.0)(supports-color@7.2.0)
+      jest:
+        specifier: ^29.7.0
+        version: 29.7.0(@types/node@24.19.4)(supports-color@7.2.0)
+      ts-jest:
+        specifier: ^29.4.15
+        version: 29.4.15(@babel/core@7.29.17(supports-color@7.2.0))(@jest/transform@29.7.0(supports-color@7.2.0))(@jest/types@29.6.3)(babel-jest@29.7.0(@babel/core@7.29.17(supports-color@7.2.0))(supports-color@7.2.0))(jest-util@29.7.0)(jest@29.7.0(@types/node@24.19.4)(supports-color@7.2.0))(typescript@5.9.3)
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+
+  packages/authz:
+    dependencies:
+      jose:
+        specifier: 5.10.0
+        version: 5.10.0
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@types/jest':
         specifier: ^29.5.14

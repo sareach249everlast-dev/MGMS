@@ -4,7 +4,7 @@
 **Version:** 1.0 — Gate G0 approved (2026-12-10 — Dim Sareach)  
 **Repository:** `Docs/Task.md`  
 **Baselines:** `Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Design.md`, `Docs/Plan.md` v1.0, `AGENT.md` (root)  
-**Status:** Sprint 0 and Gate `G0` are complete. `WG-S1-01` through `WG-S1-07`, `WG-S1-09`, and `WG-S2-01` through `WG-S2-05` are Done (`2026-12-11` approval); `WG-S1-08` overrides are approved and `WG-S1-08` remains in progress pending PR merges/branch protection evidence. Sprint 2 (`WG-S2-06`) is active.
+**Status:** Sprint 0 and Gate `G0` are complete. `WG-S1-01` through `WG-S1-07`, `WG-S1-09`, and `WG-S2-01` through `WG-S2-06` are Done (`2026-12-11` approval); `WG-S1-08` overrides are approved and `WG-S1-08` remains in progress pending PR merges/branch protection evidence. Sprint 2 (`WG-S2-07`) is active.
 
 ## 1. Execution rules
 
@@ -742,10 +742,12 @@ All six baseline documents (`Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Des
   - Evidence (2026-12-11): Windows, Node `26.15.0`, pnpm `12.28.0`. `@wgms/user-service` Jest suites passed (`3` suites, `5/5` tests: verified `403` delegation ceiling blocks on custom role escalation and `EVENT_ADMIN` attempting to assign `OWNER` or `PLATFORM_ADMIN`, `422` cross-scope permission rejection, `403` system role immutability, `D03` isolation blocking `PLATFORM_ADMIN` from event assignments, cross-event `403` isolation, `authzVersion` increment & immediate revocation on assignment `DELETE`, and `rbac.*` outbox audit emission). Disposable PostgreSQL 16 (`wgms-s205-ci`) run deployed `20261211140000_rbac_catalogue_assignments` and passed `verify-local.mjs`, `verify-s1-07.mjs`, `verify-s2-01.mjs`–`verify-s2-05.mjs`, `pnpm.cmd run build`, and `pnpm.cmd run smoke:local` (`exit 0`). Post-edit `pnpm.cmd install --offline --frozen-lockfile`, `format:check`, `lint`, `typecheck`, and `test` exited `0`.
   - Tracking: owner Dim Sareach | branch `feature/WG-S2-05-rbac-assignments` | reviewer Dim Sareach (approved 2026-12-11).
 
-- [ ] **WG-S2-06 — Implement gateway and service authorization guards**
-  - Priority: P0; dependencies: WG-S2-03, WG-S2-05.
+- [x] **WG-S2-06 — Implement gateway and service authorization guards**
+  - Priority: P0; dependencies: WG-S2-03 (satisfied), WG-S2-05 (satisfied).
   - Acceptance/evidence: Direct service access and cross-scope ID requests denied; deny by default.
-  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+  - Status: **Done — Approved (2026-12-11)** by Dim Sareach. Implemented shared [`@wgms/authz`](../packages/authz/src/index.ts) (`EdDsaJwtVerifier`, `extractBearerToken`, `verifyInternalServiceBearer`, `stripSpoofedIdentityHeaders`, `fetchAuthoritativePermissions`, and `authorizeServiceRequest` enforcing Design §7.1 active-account/`authzVersion`/cross-scope ID/`D03` checks and fail-closed `503`), private [`InternalAuthSessionController`](../apps/auth-service/src/infrastructure/http/auth-session.controller.ts) (`GET /internal/sessions/verify` concealed behind `INTERNAL_SERVICE_TOKEN` `404`), authoritative RBAC resolution and constant-time service-token guards in [`UsersController`](../apps/user-service/src/infrastructure/http/user.controllers.ts) and [`RolesController` / `EventAssignmentsController` / `InternalRbacController`](../apps/user-service/src/infrastructure/http/rbac.controllers.ts) (removing `x-actor-permissions` header trust), default-deny perimeter [`GatewayProxyService`](../apps/gateway/src/proxy/gateway-proxy.service.ts) and [`GatewayProxyController`](../apps/gateway/src/proxy/gateway-proxy.controller.ts) (`/api/v1/*` catch-all after JSON parsing, concealing `/internal/*` as `404`, enforcing EdDSA JWT + session verification + RBAC + cross-scope body/query ID checks and header sanitization before proxying), and [`verify-s2-06.mjs`](../infra/postgres/verify-s2-06.mjs).
+  - Evidence (2026-12-11): Windows, Node `26.15.0`, pnpm `12.28.0`. Workspace suites passed: `@wgms/authz` (`1` suite, `2/2` tests), `gateway` (`3` suites, `11/11` tests in [`gateway-proxy.spec.ts`](../apps/gateway/src/proxy/gateway-proxy.spec.ts) & existing gateway specs verifying `401` unauthenticated/spoofed/forged/PII/revoked/deactivated/stale-`authzVersion`, concealed `404` on `/internal/*`, `403` on unauthorized platform & cross-event/body/query ID mismatches + `D03` isolation, and fail-closed `503` on upstream outage), `@wgms/user-service` (`3` suites, `5/5` tests confirming `401` direct access & `403` spoofed `x-actor-permissions`), and `@wgms/auth-service` (`5` suites, `11/11` tests). Disposable PostgreSQL 16 + RabbitMQ (`wgms-s206-ci`) run deployed all migrations and passed `verify-local.mjs`, `verify-s1-07.mjs`, `verify-s2-01.mjs`–`verify-s2-06.mjs` (real DB + `auth-service` + `user-service` + `gateway` login/RBAC/cross-event/body-mismatch/logout/deactivation flow), and `pnpm.cmd run smoke:local` (`exit 0`). Post-edit `pnpm.cmd install --offline --frozen-lockfile`, `format:check`, `build`, `lint`, `typecheck`, and `test` exited `0`.
+  - Tracking: owner Dim Sareach | branch `feature/WG-S2-06-gateway-service-guards` | reviewer Dim Sareach (approved 2026-12-11).
 
 - [ ] **WG-S2-07 — Implement Auth.js BFF and protected application shell**
   - Priority: P0; dependencies: WG-S2-03, WG-S2-06.
@@ -2581,6 +2583,6 @@ Before coding, read the five documents under Docs and the [root engineering guid
 
 ## 11. Status and approval
 
-All Sprint 0 tasks, Gate `G0`, Sprint 1 tasks `WG-S1-01` through `WG-S1-07` and `WG-S1-09`, and Sprint 2 tasks `WG-S2-01` through `WG-S2-05` are Done (`2026-12-11` approval). Gates `G1`–`G7` remain open.
+All Sprint 0 tasks, Gate `G0`, Sprint 1 tasks `WG-S1-01` through `WG-S1-07` and `WG-S1-09`, and Sprint 2 tasks `WG-S2-01` through `WG-S2-06` are Done (`2026-12-11` approval). Gates `G1`–`G7` remain open.
 
-The [root engineering guide](../AGENT.md) governs Sprint 1 and Sprint 2 work. `WG-S1-01`–`WG-S1-07`, `WG-S1-09`, and `WG-S2-01`–`WG-S2-05` are approved Done (`2026-12-11`); `WG-S1-08` overrides are approved with hosted GitHub PR check and branch protection pending. `WG-S2-06` is in progress.
+The [root engineering guide](../AGENT.md) governs Sprint 1 and Sprint 2 work. `WG-S1-01`–`WG-S1-07`, `WG-S1-09`, and `WG-S2-01`–`WG-S2-06` are approved Done (`2026-12-11`); `WG-S1-08` overrides are approved with hosted GitHub PR check and branch protection pending. `WG-S2-07` is in progress.

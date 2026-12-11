@@ -11,9 +11,10 @@ import {
   Param,
   Post,
 } from "@nestjs/common";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { TokenSessionService } from "../../application/sessions/token-session.service.js";
+import { SERVICE_ENV_TOKEN, type ServiceEnv } from "../../config/env.js";
 import {
   InvalidAccessTokenError,
   InvalidCredentialsError,
@@ -265,6 +266,64 @@ export class AuthSessionController {
         throw buildErrorException(404, "NOT_FOUND", error.message, correlationId);
       }
       throw error;
+    }
+  }
+}
+
+/**
+ * Private service-to-service session introspection endpoint concealed behind INTERNAL_SERVICE_TOKEN.
+ */
+@Controller("internal/sessions")
+export class InternalAuthSessionController {
+  constructor(
+    @Inject(SERVICE_ENV_TOKEN) private readonly env: ServiceEnv,
+    @Inject(TokenSessionService) private readonly sessionService: TokenSessionService,
+  ) {}
+
+  @Get("verify")
+  @Header("cache-control", "no-store")
+  async verifySession(
+    @Headers("authorization") authorizationHeader?: string,
+    @Headers("x-access-token") accessTokenHeader?: string,
+    @Headers("x-correlation-id") correlationHeader?: string,
+  ) {
+    const correlationId = resolveCorrelationId(correlationHeader);
+    const configured = this.env.INTERNAL_SERVICE_TOKEN;
+    const presented = typeof authorizationHeader === "string" ? authorizationHeader.trim() : "";
+    const digest = (v: string) => createHash("sha256").update(v, "utf8").digest();
+    if (
+      !configured ||
+      configured.length < 32 ||
+      !timingSafeEqual(digest(`Bearer ${configured}`), digest(presented))
+    ) {
+      throw buildErrorException(404, "NOT_FOUND", "Resource not found", correlationId);
+    }
+
+    const token = typeof accessTokenHeader === "string" ? accessTokenHeader.trim() : "";
+    if (!token) {
+      throw buildErrorException(401, "UNAUTHENTICATED", "Authentication required", correlationId);
+    }
+
+    try {
+      const context = await this.sessionService.authenticateAccessToken(token);
+      return {
+        data: {
+          valid: true,
+          userId: context.claims.sub,
+          sessionId: context.claims.sid,
+          authzVersion: context.claims.authzVersion,
+        },
+        correlationId,
+      };
+    } catch (error) {
+      if (
+        error instanceof InvalidAccessTokenError ||
+        error instanceof InvalidSessionError ||
+        error instanceof SessionExpiredError
+      ) {
+        throw buildErrorException(401, "UNAUTHENTICATED", error.message, correlationId);
+      }
+      throw buildErrorException(503, "SERVICE_UNAVAILABLE", "Service unavailable", correlationId);
     }
   }
 }

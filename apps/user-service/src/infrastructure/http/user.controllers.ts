@@ -12,7 +12,9 @@ import {
   Post,
   Query,
 } from "@nestjs/common";
-import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
+import { verifyInternalServiceBearer } from "@wgms/authz";
+import { randomUUID } from "node:crypto";
+import { RbacService } from "../../application/rbac/rbac.service.js";
 import { SERVICE_ENV_TOKEN, type ServiceEnv } from "../../config/env.js";
 import {
   activateUserSchema,
@@ -36,10 +38,6 @@ function resolveCorrelationId(headerValue: string | undefined): string {
     return headerValue.trim();
   }
   return randomUUID();
-}
-
-function digest(value: string): Buffer {
-  return createHash("sha256").update(value, "utf8").digest();
 }
 
 function buildErrorException(
@@ -67,10 +65,7 @@ function requireInternalServiceBearer(
   correlationId: string,
   concealAsNotFound = false,
 ): void {
-  const configured = env.INTERNAL_SERVICE_TOKEN;
-  const presented = typeof authorizationHeader === "string" ? authorizationHeader.trim() : "";
-  const expected = configured ? `Bearer ${configured}` : "";
-  if (!configured || !timingSafeEqual(digest(expected), digest(presented))) {
+  if (!verifyInternalServiceBearer(authorizationHeader, env.INTERNAL_SERVICE_TOKEN)) {
     if (concealAsNotFound) {
       throw buildErrorException(404, "NOT_FOUND", "Resource not found", correlationId);
     }
@@ -82,9 +77,7 @@ function requireActorContext(
   env: ServiceEnv,
   authorizationHeader: string | undefined,
   actorIdHeader: string | undefined,
-  permissionsHeader: string | undefined,
   correlationId: string,
-  requiredPermission?: string,
 ): { readonly userId: string } {
   requireInternalServiceBearer(env, authorizationHeader, correlationId, false);
   const actorId = typeof actorIdHeader === "string" ? actorIdHeader.trim() : "";
@@ -96,16 +89,30 @@ function requireActorContext(
       correlationId,
     );
   }
-  if (requiredPermission) {
-    const granted = (permissionsHeader ?? "")
-      .split(",")
-      .map((entry) => entry.trim())
-      .filter(Boolean);
-    if (!granted.includes(requiredPermission)) {
-      throw buildErrorException(403, "FORBIDDEN", "Insufficient permissions", correlationId);
-    }
-  }
   return { userId: actorId };
+}
+
+async function requireUsersManagePermission(
+  env: ServiceEnv,
+  rbac: RbacService,
+  authorizationHeader: string | undefined,
+  actorIdHeader: string | undefined,
+  correlationId: string,
+): Promise<{ readonly userId: string }> {
+  const actor = requireActorContext(env, authorizationHeader, actorIdHeader, correlationId);
+  const snapshot = await rbac.getEffectivePermissions(actor.userId);
+  if (!snapshot || !snapshot.isActive) {
+    throw buildErrorException(
+      401,
+      "UNAUTHENTICATED",
+      "Account is inactive or unknown",
+      correlationId,
+    );
+  }
+  if (!snapshot.platformPermissions.includes("users.manage")) {
+    throw buildErrorException(403, "FORBIDDEN", "Insufficient permissions", correlationId);
+  }
+  return actor;
 }
 
 function mapDomainError(error: unknown, correlationId: string): HttpException {
@@ -145,13 +152,7 @@ export class MeController {
     @Headers("x-correlation-id") correlationHeader?: string,
   ) {
     const correlationId = resolveCorrelationId(correlationHeader);
-    const actor = requireActorContext(
-      this.env,
-      authorizationHeader,
-      actorIdHeader,
-      undefined,
-      correlationId,
-    );
+    const actor = requireActorContext(this.env, authorizationHeader, actorIdHeader, correlationId);
 
     try {
       const profile = await this.users.getSelfProfile(actor.userId);
@@ -170,13 +171,7 @@ export class MeController {
     @Headers("x-correlation-id") correlationHeader?: string,
   ) {
     const correlationId = resolveCorrelationId(correlationHeader);
-    const actor = requireActorContext(
-      this.env,
-      authorizationHeader,
-      actorIdHeader,
-      undefined,
-      correlationId,
-    );
+    const actor = requireActorContext(this.env, authorizationHeader, actorIdHeader, correlationId);
     const parsed = updateProfileSchema.safeParse(body);
     if (!parsed.success) {
       throw buildErrorException(
@@ -203,13 +198,7 @@ export class MeController {
     @Headers("x-correlation-id") correlationHeader?: string,
   ) {
     const correlationId = resolveCorrelationId(correlationHeader);
-    const actor = requireActorContext(
-      this.env,
-      authorizationHeader,
-      actorIdHeader,
-      undefined,
-      correlationId,
-    );
+    const actor = requireActorContext(this.env, authorizationHeader, actorIdHeader, correlationId);
 
     try {
       const preferences = await this.users.getSelfPreferences(actor.userId);
@@ -228,13 +217,7 @@ export class MeController {
     @Headers("x-correlation-id") correlationHeader?: string,
   ) {
     const correlationId = resolveCorrelationId(correlationHeader);
-    const actor = requireActorContext(
-      this.env,
-      authorizationHeader,
-      actorIdHeader,
-      undefined,
-      correlationId,
-    );
+    const actor = requireActorContext(this.env, authorizationHeader, actorIdHeader, correlationId);
     const parsed = updatePreferencesSchema.safeParse(body);
     if (!parsed.success) {
       throw buildErrorException(
@@ -266,6 +249,7 @@ export class UsersController {
   constructor(
     @Inject(SERVICE_ENV_TOKEN) private readonly env: ServiceEnv,
     @Inject(UserManagementService) private readonly users: UserManagementService,
+    @Inject(RbacService) private readonly rbac: RbacService,
   ) {}
 
   @Get()
@@ -274,17 +258,15 @@ export class UsersController {
     @Query() query: Record<string, unknown>,
     @Headers("authorization") authorizationHeader?: string,
     @Headers("x-actor-id") actorIdHeader?: string,
-    @Headers("x-actor-permissions") permissionsHeader?: string,
     @Headers("x-correlation-id") correlationHeader?: string,
   ) {
     const correlationId = resolveCorrelationId(correlationHeader);
-    requireActorContext(
+    await requireUsersManagePermission(
       this.env,
+      this.rbac,
       authorizationHeader,
       actorIdHeader,
-      permissionsHeader,
       correlationId,
-      "users.manage",
     );
     const parsed = listUsersQuerySchema.safeParse(query);
     if (!parsed.success) {
@@ -308,17 +290,15 @@ export class UsersController {
     @Body() body: unknown,
     @Headers("authorization") authorizationHeader?: string,
     @Headers("x-actor-id") actorIdHeader?: string,
-    @Headers("x-actor-permissions") permissionsHeader?: string,
     @Headers("x-correlation-id") correlationHeader?: string,
   ) {
     const correlationId = resolveCorrelationId(correlationHeader);
-    requireActorContext(
+    await requireUsersManagePermission(
       this.env,
+      this.rbac,
       authorizationHeader,
       actorIdHeader,
-      permissionsHeader,
       correlationId,
-      "users.manage",
     );
     const parsed = createUserSchema.safeParse(body);
     if (!parsed.success) {
@@ -339,17 +319,15 @@ export class UsersController {
     @Param("userId") userId: string,
     @Headers("authorization") authorizationHeader?: string,
     @Headers("x-actor-id") actorIdHeader?: string,
-    @Headers("x-actor-permissions") permissionsHeader?: string,
     @Headers("x-correlation-id") correlationHeader?: string,
   ) {
     const correlationId = resolveCorrelationId(correlationHeader);
-    requireActorContext(
+    await requireUsersManagePermission(
       this.env,
+      this.rbac,
       authorizationHeader,
       actorIdHeader,
-      permissionsHeader,
       correlationId,
-      "users.manage",
     );
     if (!UUID_REGEX.test(userId)) {
       throw buildErrorException(400, "VALIDATION_ERROR", "Invalid user ID", correlationId);
@@ -370,17 +348,15 @@ export class UsersController {
     @Body() body: unknown,
     @Headers("authorization") authorizationHeader?: string,
     @Headers("x-actor-id") actorIdHeader?: string,
-    @Headers("x-actor-permissions") permissionsHeader?: string,
     @Headers("x-correlation-id") correlationHeader?: string,
   ) {
     const correlationId = resolveCorrelationId(correlationHeader);
-    requireActorContext(
+    await requireUsersManagePermission(
       this.env,
+      this.rbac,
       authorizationHeader,
       actorIdHeader,
-      permissionsHeader,
       correlationId,
-      "users.manage",
     );
     if (!UUID_REGEX.test(userId)) {
       throw buildErrorException(400, "VALIDATION_ERROR", "Invalid user ID", correlationId);
@@ -411,17 +387,15 @@ export class UsersController {
     @Body() body: unknown,
     @Headers("authorization") authorizationHeader?: string,
     @Headers("x-actor-id") actorIdHeader?: string,
-    @Headers("x-actor-permissions") permissionsHeader?: string,
     @Headers("x-correlation-id") correlationHeader?: string,
   ) {
     const correlationId = resolveCorrelationId(correlationHeader);
-    requireActorContext(
+    await requireUsersManagePermission(
       this.env,
+      this.rbac,
       authorizationHeader,
       actorIdHeader,
-      permissionsHeader,
       correlationId,
-      "users.manage",
     );
     if (!UUID_REGEX.test(userId)) {
       throw buildErrorException(400, "VALIDATION_ERROR", "Invalid user ID", correlationId);
@@ -456,17 +430,15 @@ export class UsersController {
     @Body() body: unknown,
     @Headers("authorization") authorizationHeader?: string,
     @Headers("x-actor-id") actorIdHeader?: string,
-    @Headers("x-actor-permissions") permissionsHeader?: string,
     @Headers("x-correlation-id") correlationHeader?: string,
   ) {
     const correlationId = resolveCorrelationId(correlationHeader);
-    const actor = requireActorContext(
+    const actor = await requireUsersManagePermission(
       this.env,
+      this.rbac,
       authorizationHeader,
       actorIdHeader,
-      permissionsHeader,
       correlationId,
-      "users.manage",
     );
     if (!UUID_REGEX.test(userId)) {
       throw buildErrorException(400, "VALIDATION_ERROR", "Invalid user ID", correlationId);
