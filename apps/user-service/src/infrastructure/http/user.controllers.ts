@@ -142,6 +142,7 @@ export class MeController {
   constructor(
     @Inject(SERVICE_ENV_TOKEN) private readonly env: ServiceEnv,
     @Inject(UserManagementService) private readonly users: UserManagementService,
+    @Inject(RbacService) private readonly rbac: RbacService,
   ) {}
 
   @Get()
@@ -206,6 +207,36 @@ export class MeController {
     } catch (error) {
       throw mapDomainError(error, correlationId);
     }
+  }
+
+  @Get("permissions")
+  @Header("cache-control", "no-store")
+  async getMyPermissions(
+    @Headers("authorization") authorizationHeader?: string,
+    @Headers("x-actor-id") actorIdHeader?: string,
+    @Headers("x-correlation-id") correlationHeader?: string,
+  ) {
+    const correlationId = resolveCorrelationId(correlationHeader);
+    const actor = requireActorContext(this.env, authorizationHeader, actorIdHeader, correlationId);
+
+    const snapshot = await this.rbac.getEffectivePermissions(actor.userId);
+    if (!snapshot || !snapshot.isActive) {
+      throw buildErrorException(
+        401,
+        "UNAUTHENTICATED",
+        "Account is inactive or unknown",
+        correlationId,
+      );
+    }
+
+    return {
+      data: {
+        userId: snapshot.userId,
+        authzVersion: snapshot.authzVersion,
+        platformPermissions: snapshot.platformPermissions,
+      },
+      correlationId,
+    };
   }
 
   @Patch("preferences")

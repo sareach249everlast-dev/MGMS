@@ -1,28 +1,146 @@
 @import "tailwindcss";
 
-:root {
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:not(:where([data-theme="light"], [data-theme="light"] *)) {
+      @slot;
+    }
+  }
+}
+
+:root,
+[data-theme="light"] {
   --wgms-burgundy: #741f3d;
   --wgms-champagne: #f1e3cf;
   --wgms-gold: #b48a48;
   --wgms-warm-white: #fcfaf7;
-  --wgms-charcoal: #1f1d20;
+  --wgms-charcoal: #25232a;
   --wgms-verified: #15803d;
   --wgms-pending: #b45309;
   --wgms-rejected: #b91c1c;
 
   --background: var(--wgms-warm-white);
   --foreground: var(--wgms-charcoal);
+  --surface: #ffffff;
+  --surface-muted: #f7efe3;
+  --border-subtle: rgb(180 138 72 / 0.3);
+  --text-muted: #5b5563;
+  --focus-ring: var(--wgms-burgundy);
 }
 
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #171417;
+  --foreground: #f8f4ef;
+  --surface: #211d24;
+  --surface-muted: #2c2530;
+  --border-subtle: rgb(180 138 72 / 0.35);
+  --text-muted: #c2b9c7;
+  --focus-ring: #e7c998;
+}
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #171417;
     --foreground: #f8f4ef;
+    --surface: #211d24;
+    --surface-muted: #2c2530;
+    --border-subtle: rgb(180 138 72 / 0.35);
+    --text-muted: #c2b9c7;
+    --focus-ring: #e7c998;
   }
+}
+
+.account-page {
+  display: grid;
+  gap: 1rem;
+  max-width: 56rem;
+}
+.account-page h1,
+main:has(.account-form) > div > h1 {
+  font-size: 1.6rem;
+  font-weight: 650;
+}
+.account-page h2 {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+.account-page section {
+  border: 1px solid var(--border-subtle);
+  background: var(--surface);
+  border-radius: 0.8rem;
+  padding: 1.25rem;
+}
+.account-page summary,
+.account-page a,
+.account-form button {
+  cursor: pointer;
+}
+.account-page summary {
+  padding-block: 0.5rem;
+  font-weight: 600;
+}
+.account-page a,
+.account-form > button {
+  text-decoration: underline;
+  margin-inline-end: 1rem;
+}
+.account-row {
+  border-top: 1px solid var(--border-subtle);
+  padding-block: 0.65rem;
+}
+.account-form,
+.account-form fieldset {
+  display: grid;
+  gap: 0.8rem;
+  justify-items: start;
+}
+.account-form {
+  margin-block: 1rem;
+}
+.account-form fieldset {
+  width: 100%;
+  min-width: 0;
+}
+.account-form label {
+  display: grid;
+  gap: 0.25rem;
+  width: min(100%, 30rem);
+  font-size: 0.925rem;
+}
+.account-form input:not([type="checkbox"], [type="hidden"]),
+.account-form select {
+  width: 100%;
+  min-height: 2.75rem;
+  border: 1px solid var(--text-muted);
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.4rem;
+  background: var(--surface);
+  color: var(--foreground);
+}
+.account-form label:has(input[type="checkbox"]) {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+}
+.account-form :focus-visible,
+.account-page summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "Noto Sans Khmer",
+    "Khmer OS Siemreap",
+    sans-serif;
 }

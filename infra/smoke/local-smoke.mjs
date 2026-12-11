@@ -341,6 +341,7 @@ async function main() {
       {
         NODE_ENV: "production",
         AUTH_SECRET: authSecret,
+        AUTH_URL: `http://127.0.0.1:${webPort}`,
         API_GATEWAY_URL: `http://127.0.0.1:${gatewayPort}`,
       },
     );
@@ -361,13 +362,21 @@ async function main() {
       throw new Error(`web /api/health/ready failed: status=${webReady.response.status}`);
     }
 
-    const webRoot = await fetchJson(`http://127.0.0.1:${webPort}/`);
-    if (webRoot.response.status !== 200) {
+    const webRoot = await fetchJson(`http://127.0.0.1:${webPort}/`, { redirect: "manual" });
+    if (
+      webRoot.response.status !== 307 ||
+      !webRoot.response.headers.get("location")?.includes("/login")
+    ) {
       throw new Error(`web GET / failed: status=${webRoot.response.status}`);
     }
 
+    const webLogin = await fetchJson(`http://127.0.0.1:${webPort}/login`);
+    if (webLogin.response.status !== 200) {
+      throw new Error(`web GET /login failed: status=${webLogin.response.status}`);
+    }
+
     console.log(
-      `Local smoke test passed: ${SERVICES.length} domain services (databaseConfigured=true), gateway (fail-closed auth/metrics + correlation-id + auth/ready), and web BFF (/, /api/health/live, /api/health/ready).`,
+      `Local smoke test passed: ${SERVICES.length} domain services (databaseConfigured=true), gateway (fail-closed auth/metrics + correlation-id + auth/ready), and web BFF (/ -> /login, /api/health/live, /api/health/ready).`,
     );
   } finally {
     await Promise.all(spawned.map((proc) => stopProcess(proc)));

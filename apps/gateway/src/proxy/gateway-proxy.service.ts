@@ -118,8 +118,9 @@ function classifyAuthenticatedRoute(method: string, pathname: string): RoutePoli
   }
 
   if (
-    (upperMethod === "GET" || upperMethod === "PATCH") &&
-    (pathname === "/me" || pathname === "/me/preferences")
+    ((upperMethod === "GET" || upperMethod === "PATCH") &&
+      (pathname === "/me" || pathname === "/me/preferences")) ||
+    (upperMethod === "GET" && pathname === "/me/permissions")
   ) {
     return { scope: "SELF", upstream: "user" };
   }

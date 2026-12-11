@@ -125,8 +125,19 @@ verifies:
   unauthenticated `/metrics` and `/api/v1/health/auth/ready` requests, and
   returns `200` on authenticated `/api/v1/health/auth/ready` and `/metrics`
   probes.
-- `apps/web` responds `200` on `/api/health/live`, `/api/health/ready`, and
-  `/`.
+- `apps/web` responds `200` on `/api/health/live` and `/api/health/ready`.
+  An unauthenticated request to `/` redirects to `/login`, which responds `200`.
+
+With the migrated local databases and the built workspace, run
+`node infra/postgres/verify-s2-07.mjs` to check sign-in, session responses,
+protected routes, CSRF, and logout using synthetic accounts.
+
+Hosted BFF instances share `AUTH_SECRET`, `BFF_SESSION_KV_URL`, and
+`BFF_SESSION_KV_TOKEN`. Configure an HTTPS Redis REST endpoint that accepts
+JSON commands and supports `GET`, `SET`, `DEL`, and `EVAL`. A refresh claims
+the session atomically. Concurrent requests wait up to eight seconds for the
+new tokens. If the refresh outcome is lost, the claim expires after at most
+15 seconds and the user signs in again.
 
 When checks complete (or on failure), the script terminates all spawned service
 processes cleanly without writing secrets to disk or logs.
