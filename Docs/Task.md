@@ -4,7 +4,7 @@
 **Version:** 1.0 — Gate G0 approved (2026-12-10 — Dim Sareach)  
 **Repository:** `Docs/Task.md`  
 **Baselines:** `Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Design.md`, `Docs/Plan.md` v1.0, `AGENT.md` (root)  
-**Status:** Sprint 0 and Gate `G0` are complete. Sprint 1 is active. `WG-S1-01` through `WG-S1-03` and `WG-S1-05` are Done. `WG-S1-04` and `WG-S1-06` are in Review. `WG-S1-08` is Ready.
+**Status:** Sprint 0 and Gate `G0` are complete. Sprint 1 is active. `WG-S1-01` through `WG-S1-07` and `WG-S1-09` are Done (approved 2026-12-11 by Dim Sareach). `WG-S1-08` overrides are approved and `WG-S1-08` remains in progress awaiting a hosted GitHub PR run and branch protection enforcement.
 
 ## 1. Execution rules
 
@@ -654,15 +654,15 @@ All six baseline documents (`Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Des
   - Configuration checks: `docker compose --env-file .env.example config --quiet` rejected empty bootstrap passwords (expected exit 1). `git check-ignore .env` and `prettier --check compose.yaml` passed (exit 0).
   - Tracking: owner/reviewer Dim Sareach | implementation commit `2890f78` on `main`.
 
-- [ ] **WG-S1-04 — Create service-specific Prisma schemas, credentials and migration commands**
+- [x] **WG-S1-04 — Create service-specific Prisma schemas, credentials and migration commands**
   - Priority: P0; dependencies: WG-S1-02 and WG-S1-03 (both satisfied).
   - Acceptance/evidence: Each service migrates independently; cross-service access denied.
-  - Status: **Review** (2026-12-10). Implemented ADR-001 for eleven persistent services. Each owns its Prisma 6.19.3 schema, generated client, logical database, migration history, migrator and runtime role. The baseline migration establishes permissions. Domain tables follow with their feature tasks.
+  - Status: **Done — Approved (2026-12-11)** by Dim Sareach (`a857d26`). Implemented ADR-001 for eleven persistent services. Each owns its Prisma 6.19.3 schema, generated client, logical database, migration history, migrator and runtime role. The baseline migration establishes permissions. Domain tables follow with their feature tasks.
   - Setup and commands: [service database workflow](../README.md#service-databases), [local provisioning](../infra/postgres/provision-local.mjs), [isolation checks](../infra/postgres/verify-local.mjs). Credentials are generated separately per role, ignored by Git and excluded from Docker build contexts.
   - Evidence: Windows, Node 26.15.0, pnpm 12.28.0 and disposable PostgreSQL 16 project `wgms-s104-46d69f1ef54a`. Two runs of `node infra/postgres/provision-local.mjs` succeeded. For each of the eleven services, `pnpm --filter @wgms/<name>-service run db:migrate` and `db:generate` exited 0. A second gift migration found no pending changes. `node infra/postgres/verify-local.mjs` exited 0: all 22 roles authenticated to their own database, had CONNECT only to their own WGMS database, and were denied a real connection to a neighboring service. Each migrator showed one completed baseline. Each runtime role lacked schema CREATE and migration ledger UPDATE. Test resources and temporary credentials were cleaned up.
   - Verification note: An initial run stopped on an overly narrow expected Prisma error code. The check now accepts the database permission-denied diagnostic as well. The complete fresh-cluster rerun passed.
   - Workspace checks: `pnpm.cmd install --offline --frozen-lockfile`, `pnpm.cmd run format:check`, `lint`, `typecheck`, `build`, and `test` all exited 0.
-  - Tracking: owner/reviewer Dim Sareach | feature branch `feature/WG-S1-04-service-databases` | pending human review.
+  - Tracking: owner/reviewer Dim Sareach | branch `feature/WG-S1-04-service-databases` (`a857d26`) | approved 2026-12-11.
 
 - [x] **WG-S1-05 — Build shared contracts, validation, API client and UI foundations**
   - Priority: P0; dependencies: WG-S1-01 (satisfied), WG-S1-02 (satisfied).
@@ -671,28 +671,35 @@ All six baseline documents (`Docs/PROJECT_PROPOSAL.md`, `Docs/PRD.md`, `Docs/Des
   - Evidence: Implemented `v1` REST/event/gift/upload/currency contracts (`@wgms/contracts`), strict Zod + `BigInt` monetary validation (`KHR` 0 dec max `400000000`, `USD` 2 dec max `100000.00`, formula sanitization in `@wgms/validation`), typed `WgmsApiClient` with `x-correlation-id`/`Idempotency-Key` propagation (`@wgms/api-client`), and accessible `Button`, `Card`, `StatusBadge`, `AlertBanner`, and `MoneyDisplay` (`Unknown` for null estimates) primitives (`@wgms/ui`). Verified `pnpm.cmd install --offline`, `build`, `lint`, `typecheck`, `format:check`, and `test` across all `19` packages (`55` tests passed: `2` contracts, `6` validation, `2` api-client, `2` ui, `4` typescript-config, `1` eslint-config, `2` gateway, `33` domain services, `3` web; exit `0`).
   - Tracking: owner Dim Sareach | branch `feature/WG-S1-04-service-databases` (preserved alongside uncommitted `WG-S1-04` review work) | reviewer Dim Sareach.
 
-- [ ] **WG-S1-06 — Implement gateway routing, error envelope, correlation IDs and private metrics**
+- [x] **WG-S1-06 — Implement gateway routing, error envelope, correlation IDs and private metrics**
   - Priority: P0; dependencies: WG-S1-02 (satisfied), WG-S1-05 (satisfied).
   - Acceptance/evidence: Invalid payload returns documented error; correlation ID propagates without sensitive data.
-  - Status: **Review** (2026-12-11). The gateway routes the private GET `/api/v1/health/auth/ready` probe to the configured auth service and exposes aggregate counters at GET `/metrics`. Both require the configured monitoring bearer token. Business routes follow their owning feature tasks.
+  - Status: **Done — Approved (2026-12-11)** by Dim Sareach (`3394978`). The gateway routes the private GET `/api/v1/health/auth/ready` probe to the configured auth service and exposes aggregate counters at GET `/metrics`. Both require the configured monitoring bearer token. Business routes follow their owning feature tasks.
   - Evidence: Windows, Node 26.15.0, pnpm 12.28.0. Gateway `pnpm.cmd --filter @wgms/gateway run build`, `run lint`, `run typecheck`, `pnpm.cmd exec prettier --check apps/gateway/src` and `pnpm.cmd --filter @wgms/gateway exec jest --runInBand` passed (3 tests). Loopback HTTP coverage verifies correlation forwarding, credential isolation, sanitized malformed JSON and private counters. The initial integration run caught loopback URL rejection, corrected before rerun.
-  - Tracking: owner/reviewer Dim Sareach | branch `feature/WG-S1-06-gateway` | issue/PR TBD | pending human review.
+  - Tracking: owner/reviewer Dim Sareach | branch `feature/WG-S1-06-gateway` (`3394978`) | approved 2026-12-11.
 
-- [ ] **WG-S1-07 — Establish audit event envelope, outbox/inbox primitives and synthetic fixtures**
-  - Priority: P0; dependencies: WG-S1-04 (in Review), WG-S1-05 (satisfied).
+- [x] **WG-S1-07 — Establish audit event envelope, outbox/inbox primitives and synthetic fixtures**
+  - Priority: P0; dependencies: WG-S1-04 (satisfied), WG-S1-05 (satisfied).
   - Acceptance/evidence: Event IDs and versions persist; replay fixture deduplicates; no secrets in event payload.
-  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+  - Status: **Done — Approved (2026-12-11)** by Dim Sareach. Created `@wgms/observability` (`packages/observability`) with `buildDomainEventEnvelope`, `buildAuditEventEnvelope`, `redactSensitiveData` (recursive secret/token/optional-PII redaction), `createOutboxRecordInput`, `computeOutboxBackoffMs`, `isNewerAggregateVersion`, and deterministic synthetic two-owner/five-role fixtures (`createSyntheticWgmsFixtures`). Added service-owned `20261211000000_outbox_inbox_audit` Prisma migrations in `gift-service` (`OutboxEvent`), `reporting-service` (`InboxEvent`), and `audit-service` (`AuditEntry` with `REVOKE UPDATE, DELETE` for `audit_app` + `InboxEvent`), plus [WG-S1-07 PostgreSQL verification](../infra/postgres/verify-s1-07.mjs).
+  - Evidence: Windows, Node `26.15.0`, pnpm `12.28.0`. Workspace `format:check`, `build`, `lint`, `typecheck`, and `test` exited `0` across all `20` packages (including `3/3` Jest tests in `@wgms/observability`). Against disposable PostgreSQL 16 (`wgms-s107-ci`), `db:provision:local`, `db:migrate`, `db:generate`, `verify-local.mjs`, and `verify-s1-07.mjs` exited `0`: verified `OutboxEvent` persistence with redacted payloads, `InboxEvent` replay deduplication, `AuditEntry` redaction + replay deduplication + PostgreSQL `UPDATE`/`DELETE` permission denial for `audit_app`, and clean container/credential teardown.
+  - Tracking: owner Dim Sareach | branch `feature/WG-S1-07-outbox-audit-fixtures` | reviewer Dim Sareach (approved 2026-12-11).
 
 - [ ] **WG-S1-08 — Configure GitHub PR checks, dependency and secret scanning**
   - Priority: P0; dependencies: WG-S1-01 (satisfied), WG-S1-02 (satisfied).
   - Acceptance/evidence: CI runs lint, typecheck, build, tests and scans; failed check blocks merge.
-  - Status: **Ready**.
-  - Tracking: owner Dim Sareach | issue/PR TBD | test evidence TBD | reviewer Dim Sareach.
+  - Status: **In Progress** (2026-12-11 — overrides approved; awaiting hosted PR check). [PR workflow](../.github/workflows/pr-checks.yml) defines the stable check `WGMS verification`. It runs frozen installation, service migrations and isolation verification, formatting, build, lint, typecheck, tests, redacted Gitleaks history scanning and pnpm audit. High or critical advisories fail the check.
+  - Local evidence: Windows, Node 26.15.0, pnpm 12.28.0. Workspace format, build, lint, typecheck and test exited 0. Gitleaks 8.24.2 exited 0 on three commits through `3394978`. The audit exited 1 with two high advisories and one moderate advisory.
+  - Remediation approved (2026-12-11): Dim Sareach approved `@prisma/config@6.19.3` overrides selecting `deepmerge-ts@8.0.0` (BSD-3-Clause, Node >=16) and `effect@3.22.1` (MIT). Frozen install, format, build, lint, typecheck and tests passed. A registry retry of `pnpm.cmd audit --audit-level high` exited 0. One moderate `glob` advisory remains in the dependency tree.
+  - Compatibility evidence: The patched Prisma CLI deployed every service migration and generated all eleven clients against a fresh PostgreSQL 16 cluster. `node infra/postgres/verify-local.mjs` passed the 22-role isolation checks. Temporary database resources were removed.
+  - Acceptance pending: Require `WGMS verification` on protected branch `main`, and record a hosted GitHub PR run plus evidence that a failing check blocks merge. Branch `feature/WG-S1-08-pr-checks`, commits `22db1ee`, `52eaa6f`, issue/PR TBD.
 
-- [ ] **WG-S1-09 — Document onboarding, environment examples and local smoke test**
-  - Priority: P0; dependencies: WG-S1-03, WG-S1-04, WG-S1-06, WG-S1-07, WG-S1-08.
+- [x] **WG-S1-09 — Document onboarding, environment examples and local smoke test**
+  - Priority: P0; dependencies: WG-S1-03, WG-S1-04, WG-S1-06, WG-S1-07 (satisfied), WG-S1-08 (overrides approved; local CI steps verified).
   - Acceptance/evidence: Fresh environment starts required services and passes health checks; commands recorded.
-  - Tracking: owner TBD | issue/PR TBD | test evidence TBD | reviewer TBD.
+  - Status: **Done — Approved (2026-12-11)** by Dim Sareach. Recorded onboarding prerequisites, local runtime secret requirements, database verification commands, and end-to-end smoke procedure in [README.md](../README.md) and [.env.example](../.env.example). Added [`smoke:local`](../package.json) backed by [`infra/smoke/local-smoke.mjs`](../infra/smoke/local-smoke.mjs), which boots all 11 built domain services (with `.env.runtime.local` `*_DATABASE_URL` credentials in `NODE_ENV=production`), `apps/gateway`, and `apps/web` over ephemeral loopback ports with in-memory synthetic credentials.
+  - Evidence (2026-12-11): Verified on a fresh disposable Docker Compose stack (`postgres:16-alpine` + `rabbitmq:3-alpine`, ephemeral ports): `docker compose config --quiet`, `docker compose up -d --wait --wait-timeout 120`, PostgreSQL `SELECT 1`, RabbitMQ `rabbitmq-diagnostics -q check_port_connectivity`, `pnpm.cmd run db:provision:local`, `pnpm.cmd --filter "@wgms/*-service" run db:migrate`, `pnpm.cmd --filter "@wgms/*-service" run db:generate`, `node infra/postgres/verify-local.mjs` (11/11 services), `node infra/postgres/verify-s1-07.mjs` (outbox/inbox/audit), and `pnpm.cmd run smoke:local` (all 11 services `/health/live` & `/health/ready` with `databaseConfigured=true`, gateway fail-closed `404` unauthenticated + `200` `/api/v1/health/auth/ready`, `/metrics`, and `x-correlation-id` propagation, plus `web` `/api/health/live`, `/api/health/ready`, and `/`) all exited `0`, followed by full container/volume/`.env.*.local` teardown. Workspace `format:check`, `build`, `lint`, `typecheck`, `test`, and `pnpm.cmd install --offline --frozen-lockfile` also exited `0`.
+  - Tracking: owner Dim Sareach | branch `feature/WG-S1-07-outbox-audit-fixtures` | reviewer Dim Sareach (approved 2026-12-11).
 
 ### S2 — Identity, users, roles and protected application shell
 
@@ -2564,6 +2571,6 @@ Before coding, read the five documents under Docs and the [root engineering guid
 
 ## 11. Status and approval
 
-All Sprint 0 tasks, Gate `G0`, and Sprint 1 tasks `WG-S1-01`, `WG-S1-02`, `WG-S1-03`, and `WG-S1-05` are Done (2026-12-10). `WG-S1-04` is in Review on `feature/WG-S1-04-service-databases`. Gates `G1`–`G7` remain open.
+All Sprint 0 tasks, Gate `G0`, and Sprint 1 tasks `WG-S1-01` through `WG-S1-07` and `WG-S1-09` are Done (`2026-12-11` approval). Gates `G1`–`G7` remain open.
 
-The [root engineering guide](../AGENT.md) governs Sprint 1 work. **`WG-S1-08`** is the next Ready task. `WG-S1-04` and `WG-S1-06` await human review.
+The [root engineering guide](../AGENT.md) governs Sprint 1 and Sprint 2 work. `WG-S1-01`–`WG-S1-07` and `WG-S1-09` are approved Done (`2026-12-11`); `WG-S1-08` overrides are approved with hosted GitHub PR check and branch protection pending.

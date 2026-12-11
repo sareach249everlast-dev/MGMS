@@ -25,6 +25,11 @@ Private, authenticated wedding event, guest, invitation, gift collection, verifi
    cp .env.example .env
    ```
 
+   Populate local-only random values in `.env` before running runtime services
+   or Docker Compose:
+   - `AUTH_SECRET` (`>= 32` characters) and `GATEWAY_MONITOR_TOKEN` (`>= 32` characters)
+   - `LOCAL_POSTGRES_PASSWORD`, `LOCAL_RABBITMQ_PASSWORD`, and `BROKER_URL`
+
 3. Run workspace verification checks:
 
    ```bash
@@ -88,6 +93,7 @@ To verify all eleven services on the local cluster:
 pnpm --filter "@wgms/*-service" run db:migrate
 pnpm --filter "@wgms/*-service" run db:generate
 node infra/postgres/verify-local.mjs
+node infra/postgres/verify-s1-07.mjs
 ```
 
 Each service owns its Prisma schema, migration history and generated client.
@@ -96,9 +102,39 @@ tables. Add domain tables and any tighter table-specific grants in their owning
 feature migrations. For changes requiring a shadow database, use a disposable
 service-owned shadow database or review generated SQL before migration deployment.
 
+## Local Smoke Test
+
+After starting local Compose services, provisioning and migrating the service
+databases, and building the workspace, run the local smoke test to verify all
+11 domain services, the API gateway, and the Next.js web BFF end to end:
+
+```sh
+pnpm run build
+pnpm run smoke:local
+```
+
+`pnpm run smoke:local` (`infra/smoke/local-smoke.mjs`) boots each built NestJS
+service against its ignored `apps/<service>-service/.env.runtime.local`
+runtime URL, boots `apps/gateway` with ephemeral monitoring credentials, and
+boots `apps/web` against ephemeral loopback ports (`NODE_ENV=production`). It
+verifies:
+
+- Each domain service (`auth` through `audit`) responds `200` on `/health/live`
+  and `200` with `databaseConfigured: true` on `/health/ready`.
+- `apps/gateway` echoes `x-correlation-id`, fails closed (`404`) on
+  unauthenticated `/metrics` and `/api/v1/health/auth/ready` requests, and
+  returns `200` on authenticated `/api/v1/health/auth/ready` and `/metrics`
+  probes.
+- `apps/web` responds `200` on `/api/health/live`, `/api/health/ready`, and
+  `/`.
+
+When checks complete (or on failure), the script terminates all spawned service
+processes cleanly without writing secrets to disk or logs.
+
 ## Repository Structure
 
 - `AGENT.md`: AI coding collaborator rules, architectural guardrails, and approval boundaries.
 - `Docs/`: Approved baselines (`PROJECT_PROPOSAL.md`, `PRD.md`, `Design.md`, `Plan.md`, `Task.md`), readiness log (`WG-S0-01-readiness.md`), provider compatibility (`WG-S0-06-provider-compatibility.md`), and ADRs (`Docs/architecture/ADR-001`–`003`).
-- `apps/`: Web BFF (`web`), API gateway (`gateway`), and domain microservices (scaffolded in `WG-S1-02`).
-- `packages/`: Shared workspace packages (`typescript-config`, `eslint-config`, and upcoming `contracts`, `api-client`, `validation`, `ui`, `observability`).
+- `apps/`: Web BFF (`web`), API gateway (`gateway`), and 11 domain microservices (`auth` through `audit`, ports `4001`–`4011`).
+- `packages/`: Shared workspace packages (`typescript-config`, `eslint-config`, `contracts`, `api-client`, `validation`, `ui`, `observability`).
+- `infra/`: Local PostgreSQL provisioning/verification (`infra/postgres/`) and local runtime smoke checks (`infra/smoke/`).

@@ -1,0 +1,50 @@
+name: WGMS PR checks
+
+on: [pull_request, merge_group, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: WGMS verification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Scan commit history for secrets
+        run: |
+          docker run --rm --network none -v "$PWD:/repo:ro" -w /repo \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo \
+            ghcr.io/gitleaks/gitleaks@sha256:b5918eb91b8d2473cec722f066abb4352e4ffdc4ec9f4283ec143aba9ec9ebc4 git --redact --log-opts="HEAD" .
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "26.15.0"
+      - name: Install frozen workspace
+        id: install
+        run: |
+          npm install --global pnpm@12.28.0
+          pnpm install --frozen-lockfile
+      - name: Validate service migrations on disposable PostgreSQL
+        env:
+          COMPOSE_PROJECT_NAME: wgms-ci
+        run: |
+          export LOCAL_POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+          export LOCAL_RABBITMQ_PASSWORD="$(openssl rand -hex 32)"
+          trap 'docker compose down --volumes' EXIT
+          docker compose up -d --wait postgres
+          pnpm run db:provision:local
+          pnpm -r --if-present run db:migrate
+          pnpm -r --if-present run db:generate
+          node infra/postgres/verify-local.mjs
+      - run: pnpm run format:check
+      - run: pnpm run build
+      - run: pnpm run lint
+      - run: pnpm run typecheck
+      - run: pnpm run test
+      - name: Audit dependencies
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: pnpm audit --audit-level high

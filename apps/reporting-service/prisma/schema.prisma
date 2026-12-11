@@ -7,3 +7,11 @@ datasource db {
   provider = "postgresql"
   url      = env("REPORTING_DATABASE_URL")
 }
+
+model InboxEvent {
+  consumer    String
+  eventId     String   @db.Uuid
+  processedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([consumer, eventId])
+}
